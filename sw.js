@@ -2,13 +2,14 @@
 // Opening any game online once stores all of them. Online, pages load fresh from the network
 // (so a move link never meets old code); with no signal, or a network that stalls, the saved copy is used.
 // Bump VERSION when FILES changes.
-const VERSION = 'mosaic-v3';
+const VERSION = 'mosaic-v4';
 const FILES = [
   './', 'index.html', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png', 'sfx.js', 'theme.js', 'theme.css',
   'mosaic/', 'mosaic/index.html', 'mosaic/engine.js', 'mosaic/bot.js', 'mosaic/manifest.json', 'mosaic/icon.svg', 'mosaic/icon-180.png', 'mosaic/icon-512.png',
   'chess/', 'chess/index.html', 'chess/engine.js', 'chess/pieces.js', 'chess/bot.js', 'chess/manifest.json', 'chess/icon.svg', 'chess/icon-180.png', 'chess/icon-512.png',
   'sixes/', 'sixes/index.html', 'sixes/engine.js', 'sixes/bot.js', 'sixes/manifest.json', 'sixes/icon.svg', 'sixes/icon-180.png', 'sixes/icon-512.png',
   'sudoku/', 'sudoku/index.html', 'sudoku/engine.js', 'sudoku/manifest.json', 'sudoku/icon.svg', 'sudoku/icon-180.png', 'sudoku/icon-512.png',
+  'tower/', 'tower/index.html', 'tower/engine.js', 'tower/manifest.json', 'tower/icon.svg', 'tower/icon-180.png', 'tower/icon-512.png',
 ];
 const WAIT = 4000;
 

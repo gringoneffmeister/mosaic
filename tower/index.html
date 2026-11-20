@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e1e2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tower">
+<meta property="og:title" content="Tower — land them all">
+<meta property="og:description" content="Draw approach paths, keep them apart, land every aircraft">
+<script src="../theme.js"></script>
+<title>Tower</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root {
+  --bg: #1e1e2e; --mantle: #181825; --crust: #11111b;
+  --surface: #313244; --surface2: #45475a; --overlay: #6c7086;
+  --text: #cdd6f4; --sub: #a6adc8; --peach: #fab387; --green: #a6e3a1; --red: #f38ba8; --blue: #89b4fa;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, system-ui, sans-serif; overscroll-behavior: none;
+       -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+#app { max-width: 480px; margin: 0 auto; padding: max(12px, env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
+#app.play { max-width: none; padding: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+
+.card { background: var(--surface); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+.kicker { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--sub); margin-bottom: 8px; }
+.btn { background: var(--peach); color: var(--crust); font-weight: 650; border-radius: 12px; padding: 12px 16px; }
+.btn.ghost { background: var(--surface2); color: var(--text); }
+.muted { color: var(--sub); }
+.stack { display: grid; gap: 8px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; min-height: 30px; }
+.topbar .icons { display: flex; gap: 14px; font-size: 19px; }
+.back { color: var(--ink-accent, var(--peach)); font-size: 15px; text-decoration: none; }
+.hero { font-size: 28px; font-weight: 800; margin: 4px 0 2px; }
+.how { font-size: 13px; color: var(--sub); }
+.how b { color: var(--text); }
+.how p { margin: 0 0 8px; }
+.how p:last-child { margin: 0; }
+.field { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: var(--surface2); border-radius: 14px; padding: 12px; margin-top: 8px; }
+.field:first-of-type { margin-top: 0; }
+.field svg { width: 56px; height: 56px; flex: none; border-radius: 10px; }
+.field b { display: block; font-size: 16px; }
+.field span { font-size: 12px; color: var(--sub); }
+.field .best { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+.field .best b { font-size: 22px; line-height: 1; }
+.legend { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin: 8px 0; }
+.legend i { width: 14px; height: 14px; border-radius: 4px; display: block; }
+
+/* play */
+.hud { display: flex; align-items: center; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; background: var(--bg); position: relative; z-index: 2; }
+.hud .back { font-size: 26px; line-height: 1; padding: 2px 8px 2px 0; }
+.hud .num { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.hud small { font-size: 12px; color: var(--sub); display: block; line-height: 1.2; }
+.hud .grow { flex: 1; }
+.hud .r { text-align: right; font-variant-numeric: tabular-nums; }
+.hud .ib { width: 40px; height: 40px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; color: var(--text); }
+.hud .ib svg { width: 20px; height: 20px; }
+.stage { flex: 1; position: relative; min-height: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.ff { position: absolute; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: 52px; height: 52px; border-radius: 50%;
+      background: var(--surface); color: var(--text); display: grid; place-items: center; opacity: .85; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+.ff svg { width: 26px; height: 26px; }
+.ff.on { background: var(--peach); color: var(--crust); opacity: 1; }
+.veil { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(17,17,27,.55); z-index: 3; }
+.veil .card { width: min(320px, calc(100% - 32px)); text-align: center; }
+
+.modal { position: fixed; inset: 0; background: rgba(17,17,27,.75); display: grid; place-items: end center; z-index: 10; }
+.modal .sheet { background: var(--surface); width: 100%; max-width: 480px; border-radius: 20px 20px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+.big { font-size: 54px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.pill { display: inline-block; background: var(--green); color: var(--crust); font-weight: 700; font-size: 12px; border-radius: 10px; padding: 3px 9px; }
+.opt { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--surface2); }
+.opt:first-of-type { border-top: 0; }
+.sw { width: 46px; height: 28px; border-radius: 14px; background: var(--surface2); position: relative; flex: none; transition: background .15s; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.sw.on { background: var(--green); }
+.sw.on::after { transform: translateX(18px); }
+.toast { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); background: var(--crust); color: var(--text);
+         padding: 10px 14px; border-radius: 12px; z-index: 40; box-shadow: 0 6px 24px rgba(0,0,0,.4); max-width: 90vw; font-size: 14px; text-align: center; pointer-events: none; }
+[data-tone="light"] .veil { background: var(--scrim); }
+[data-tone="light"] .ff { box-shadow: 0 2px 8px rgba(60,45,20,.25); }
+</style>
+<link rel="stylesheet" href="../theme.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="engine.js"></script>
+<script src="../sfx.js"></script>
+<script>
+'use strict';
+const E = Tower;
+const KEY = 'mosaic:tower';
+const app = document.getElementById('app');
+const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  pause: icon('<path d="M9 5v14M15 5v14"/>'),
+  ff: icon('<path d="M3 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor"/>'),
+};
+
+// ---- saved data (this phone only) ----------------------------------------------------------
+let data;
+try { data = JSON.parse(localStorage.getItem(KEY)); } catch {}
+if (!data || data.v !== 1) data = { v: 1, best: {}, played: {}, total: {} };
+function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {} }
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+
+function toast(msg, ms = 2400) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+function sheet(html, wire) {
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `<div class="sheet">${html}</div>`;
+  const close = () => m.remove();
+  document.body.appendChild(m);
+  wire(m, close);
+  return m;
+}
+
+// ---- colors ---------------------------------------------------------------------------------
+function palette() {
+  const light = document.documentElement.dataset.tone === 'light';
+  const css = getComputedStyle(document.documentElement);
+  const v = n => css.getPropertyValue(n).trim();
+  return light ? {
+    light, ground: v('--mantle'), ground2: v('--bg'), ring: 'rgba(60,70,90,.13)', ink: v('--text'), sub: v('--sub'),
+    asphalt: '#5b5e72', mark: 'rgba(255,255,255,.85)', red: '#d20f39', outline: 'rgba(20,20,30,.55)', shadow: 'rgba(40,30,10,.18)',
+    type: { jet: '#1e66f5', prop: '#df6d1f', heli: '#2f8f2a' },
+  } : {
+    light, ground: '#141821', ground2: '#1b2130', ring: 'rgba(148,226,213,.09)', ink: v('--text'), sub: v('--sub'),
+    asphalt: '#2c2e40', mark: 'rgba(205,214,244,.7)', red: '#f38ba8', outline: 'rgba(10,10,18,.8)', shadow: 'rgba(0,0,0,.35)',
+    type: { jet: '#89b4fa', prop: '#fab387', heli: '#a6e3a1' },
+  };
+}
+let P = palette();
+new MutationObserver(() => { P = palette(); if (screen === 'home') render(); })
+  .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-tone'] });
+
+// ---- aircraft shapes (unit size, nose up) ---------------------------------------------------
+const mirror = half => half.concat(half.slice().reverse().map(([x, y]) => [-x, y]));
+const SHAPE = {
+  jet: mirror([[0, -0.52], [0.06, -0.42], [0.07, -0.12], [0.5, 0.12], [0.5, 0.2], [0.07, 0.08], [0.055, 0.34], [0.2, 0.45], [0.2, 0.51], [0.03, 0.48]]),
+  prop: mirror([[0, -0.46], [0.07, -0.4], [0.07, -0.2], [0.52, -0.16], [0.52, -0.05], [0.07, -0.03], [0.045, 0.32], [0.19, 0.36], [0.19, 0.45], [0.03, 0.45]]),
+};
+function drawPlane(ctx, pl, t, sz) {
+  const col = P.type[pl.type], s = sz * pl.k * (pl.type === 'heli' ? 1.25 : 1);
+  ctx.save();
+  ctx.translate(pl.x, pl.y);
+  ctx.globalAlpha = Math.max(0, pl.a);
+  // shadow, offset as if lit from the upper left; shrinks as the aircraft descends
+  const sh = pl.mode === 'landing' ? 0.05 * (1 - Math.min(1, pl.lt / 1.2)) : 0.07;
+  ctx.save(); ctx.translate(s * sh * 2, s * sh * 3); ctx.rotate(pl.hdg * Math.PI / 180); ctx.scale(s, s);
+  ctx.fillStyle = P.shadow; shapePath(ctx, pl.type, t); ctx.fill(); ctx.restore();
+  ctx.rotate(pl.hdg * Math.PI / 180); ctx.scale(s, s);
+  ctx.fillStyle = col; ctx.strokeStyle = P.outline; ctx.lineWidth = 1.6 / s; ctx.lineJoin = 'round';
+  shapePath(ctx, pl.type, t); ctx.fill(); ctx.stroke();
+  if (pl.type === 'heli') {
+    ctx.strokeStyle = P.light ? 'rgba(20,20,30,.6)' : 'rgba(205,214,244,.75)'; ctx.lineWidth = 2 / s;
+    const a = t * 22 + pl.id;
+    ctx.beginPath();
+    for (const r of [a, a + Math.PI / 2]) { ctx.moveTo(Math.cos(r) * 0.5, -0.06 + Math.sin(r) * 0.5); ctx.lineTo(-Math.cos(r) * 0.5, -0.06 - Math.sin(r) * 0.5); }
+    ctx.stroke();
+  } else if (pl.type === 'prop') {
+    ctx.strokeStyle = P.light ? 'rgba(20,20,30,.5)' : 'rgba(205,214,244,.6)'; ctx.lineWidth = 1.6 / s;
+    const wv = 0.12 + 0.1 * Math.abs(Math.sin(t * 40 + pl.id));
+    ctx.beginPath(); ctx.moveTo(-wv, -0.49); ctx.lineTo(wv, -0.49); ctx.stroke();
+  }
+  ctx.restore();
+}
+function shapePath(ctx, type, t) {
+  ctx.beginPath();
+  if (type === 'heli') {
+    ctx.ellipse(0, -0.06, 0.17, 0.22, 0, 0, Math.PI * 2);
+    ctx.moveTo(0.04, 0.12); ctx.lineTo(0.035, 0.5); ctx.lineTo(0.14, 0.5); ctx.lineTo(0.14, 0.56); ctx.lineTo(-0.14, 0.56); ctx.lineTo(-0.14, 0.5); ctx.lineTo(-0.035, 0.5); ctx.lineTo(-0.04, 0.12);
+    return;
+  }
+  SHAPE[type].forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.closePath();
+}
+
+// ---- field icon (home cards) ----------------------------------------------------------------
+function fieldSvg(id) {
+  const L = E.layout(id, 100, 100), p = P, ttl = [];
+  for (const rw of L.runways) {
+    const hz = rw.axis === 'h', w = hz ? rw.L : rw.W * 1.6, h = hz ? rw.W * 1.6 : rw.L;
+    ttl.push(`<rect x="${rw.c.x - w / 2}" y="${rw.c.y - h / 2}" width="${w}" height="${h}" rx="1.5" fill="${p.asphalt}" stroke="${p.type[rw.type]}" stroke-width="1.6"/>`);
+  }
+  ttl.push(`<circle cx="${L.pad.x}" cy="${L.pad.y}" r="${L.pad.r * 1.5}" fill="${p.asphalt}" stroke="${p.type.heli}" stroke-width="1.6"/>`);
+  return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="${p.ground}"/>
+    <circle cx="50" cy="50" r="28" fill="none" stroke="${p.ring}" stroke-width="1.5"/><circle cx="50" cy="50" r="46" fill="none" stroke="${p.ring}" stroke-width="1.5"/>${ttl.join('')}</svg>`;
+}
+
+// ---- screens --------------------------------------------------------------------------------
+let screen = 'home';
+let G = null;          // { st, field, paused, ff, ... }
+
+function render() {
+  if (screen === 'home') renderHome();
+}
+
+function renderHome() {
+  stopLoop();
+  app.className = '';
+  const p = P;
+  app.innerHTML = `
+    <div class="topbar"><a class="back" href="../">‹ Games</a><div class="icons"><button id="snd" aria-label="Sound">${Sfx.muted ? '🔇' : '🔊'}</button><button id="theme" aria-label="Colors">🎨</button></div></div>
+    <div class="hero">Tower</div>
+    <div class="muted" style="margin-bottom:16px">Draw each aircraft home. Keep them apart.</div>
+    <div class="card"><div class="kicker">Airfield</div>
+      ${Object.entries(E.FIELDS).map(([id, f]) => `<button class="field" data-field="${id}">${fieldSvg(id)}
+        <div><b>${f.name}</b><span>${f.blurb}</span></div>
+        <div class="best"><b>${data.best[id] || 0}</b><span>best</span></div></button>`).join('')}</div>
+    <div class="card how"><div class="kicker">How to play</div>
+      <p><b>Drag from an aircraft</b> to draw its path. The line turns solid when it reaches the right place — then it's cleared to land.</p>
+      <div class="legend">
+        <i style="background:${p.type.jet}"></i><span><b>Jets</b> — fastest — long runway</span>
+        <i style="background:${p.type.prop}"></i><span><b>Props</b> — short runway</span>
+        <i style="background:${p.type.heli}"></i><span><b>Helicopters</b> — slowest — the H pad, from any side</span></div>
+      <p><b>Runways are one way:</b> land over the end with the arrows, into the wind. On Crosswind the wind shifts and the open ends swap — you get a 10-second warning.</p>
+      <p><b>Red ring</b> = two aircraft too close. Touching ends the game. Arrows at the edge show who's arriving next.</p>
+      <p><b>⏩</b> speeds things up when it's quiet; it drops back to normal on any warning.</p></div>`;
+  app.querySelector('#theme').onclick = Theme.open;
+  app.querySelector('#snd').onclick = e => { Sfx.toggle(); e.currentTarget.textContent = Sfx.muted ? '🔇' : '🔊'; };
+  app.querySelectorAll('[data-field]').forEach(b => b.onclick = () => startGame(b.dataset.field));
+}
+
+function startGame(field) {
+  screen = 'play';
+  app.className = 'play';
+  app.innerHTML = `
+    <div class="hud"><button class="back" id="quit" aria-label="Back">‹</button>
+      <div><span class="num" id="score">0</span><small>landed</small></div>
+      <div class="grow"></div>
+      <div class="r"><b id="best">${data.best[field] || 0}</b><small>best</small></div>
+      <button class="ib" id="pause" aria-label="Pause">${ICON.pause}</button></div>
+    <div class="stage" id="stage"><canvas id="cv"></canvas><button class="ff" id="ff" aria-label="Fast forward">${ICON.ff}</button></div>`;
+  const stage = app.querySelector('#stage'), cv = app.querySelector('#cv');
+  const r = stage.getBoundingClientRect();
+  G = { field, st: E.create(field, r.width, r.height), cv, ctx: cv.getContext('2d'), stage, paused: false, ff: false,
+        draw: new Map(), floats: [], last: 0, crashAt: 0, done: false, w: r.width, h: r.height };
+  fit();
+  wireInput();
+  app.querySelector('#pause').onclick = () => pause(true);
+  app.querySelector('#quit').onclick = () => pause(true);
+  app.querySelector('#ff').onclick = () => setFF(!G.ff);
+  data.played[field] = (data.played[field] || 0) + 1; save();
+  if (E.FIELDS[field].shifts) toast(`Wind ${String(G.st.wind).padStart(3, '0')}° — runways ${E.openEnds(G.st).join(' and ')} open`);
+  startLoop();
+}
+
+function setFF(on) {
+  if (!G) return;
+  G.ff = on;
+  const b = app.querySelector('#ff');
+  if (b) b.classList.toggle('on', on);
+}
+
+function fit() {
+  const r = G.stage.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
+  G.cv.width = Math.round(r.width * dpr); G.cv.height = Math.round(r.height * dpr);
+  G.dpr = dpr; G.w = r.width; G.h = r.height;
+  E.resize(G.st, r.width, r.height);
+}
+window.addEventListener('resize', () => { if (G && screen === 'play') { fit(); paint(performance.now() / 1000); } });
+
+function pause(on) {
+  if (!G || G.done) return;
+  G.paused = on;
+  G.draw.clear();
+  app.querySelectorAll('.veil').forEach(v => v.remove());
+  if (!on) { G.last = 0; return; }
+  const v = document.createElement('div');
+  v.className = 'veil';
+  v.innerHTML = `<div class="card"><div class="kicker">Paused</div><div class="big" style="margin:6px 0 14px">${G.st.score}</div>
+    <div class="stack"><button class="btn" id="res">Resume</button>
+    <button class="btn ghost" id="snd2">${Sfx.muted ? 'Sound off' : 'Sound on'}</button>
+    <button class="btn ghost" id="restart">Restart</button><button class="btn ghost" id="leave">Quit to airfields</button></div></div>`;
+  G.stage.appendChild(v);
+  v.querySelector('#res').onclick = () => pause(false);
+  v.querySelector('#snd2').onclick = e => { Sfx.toggle(); e.currentTarget.textContent = Sfx.muted ? 'Sound off' : 'Sound on'; };
+  v.querySelector('#restart').onclick = () => { const f = G.field; endGame(); startGame(f); };
+  v.querySelector('#leave').onclick = () => { endGame(); screen = 'home'; render(); };
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && G && screen === 'play' && !G.paused && !G.st.over) pause(true); });
+
+// Leaving mid-game: nothing is recorded (best only counts finished games).
+function endGame() {
+  if (!G) return;
+  G.done = true;
+  stopLoop();
+  G = null;
+}
+
+// ---- input: one finger per aircraft, several at once ----------------------------------------
+function pt(e) { const r = G.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function wireInput() {
+  const cv = G.cv;
+  cv.addEventListener('pointerdown', e => {
+    if (!G || G.paused || G.st.over) return;
+    const p = pt(e), st = G.st, busy = new Set(G.draw.values());
+    let best = null, bd = 0.11 * st.lay.S;
+    for (const pl of st.planes) {
+      if (pl.mode !== 'fly' || busy.has(pl.id)) continue;
+      const d = E.dist(pl, p);
+      if (d < bd) { bd = d; best = pl; }
+    }
+    if (!best) return;
+    e.preventDefault();
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+    G.draw.set(e.pointerId, best.id);
+    E.setPath(st, best, [], null);
+    best.last = { x: best.x, y: best.y };
+    best.done = false;
+    Sfx.tock(0, 1.8, 0.25);
+  });
+  const move = e => {
+    if (!G || !G.draw.has(e.pointerId)) return;
+    const st = G.st, pl = st.planes.find(x => x.id === G.draw.get(e.pointerId));
+    if (!pl || pl.mode !== 'fly' || pl.done) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    const step = E.STEP * st.lay.S;
+    for (const ev of (evs.length ? evs : [e])) {
+      const p = pt(ev);
+      p.x = Math.max(2, Math.min(G.w - 2, p.x)); p.y = Math.max(2, Math.min(G.h - 2, p.y));
+      let d = E.dist(pl.last, p);
+      while (d >= step) {
+        const q = { x: pl.last.x + (p.x - pl.last.x) * step / d, y: pl.last.y + (p.y - pl.last.y) * step / d };
+        const sn = E.snap(st, pl.type, pl.last, q);
+        pl.path.push(q); pl.last = q;
+        if (sn) { pl.path.push(...sn.pts); pl.to = sn; pl.done = true; Sfx.chime(pl.type === 'jet' ? 4 : pl.type === 'prop' ? 6 : 8, 0, 0.45); return; }
+        d = E.dist(pl.last, p);
+      }
+    }
+  };
+  cv.addEventListener('pointermove', move);
+  const up = e => { if (G) G.draw.delete(e.pointerId); };
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+}
+
+// ---- loop -----------------------------------------------------------------------------------
+let raf = 0;
+function startLoop() { stopLoop(); G.last = 0; raf = requestAnimationFrame(frame); }
+function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+function frame(ms) {
+  raf = requestAnimationFrame(frame);
+  if (!G) return;
+  const now = ms / 1000;
+  if (!G.paused && !G.st.over) {
+    const raw = G.last ? Math.min(0.05, now - G.last) : 0;
+    let left = raw * (G.ff ? 2.5 : 1);
+    while (left > 1e-6 && !G.st.over) { const dt = Math.min(1 / 60, left); E.step(G.st, dt); left -= dt; }
+    handleEvents(now);
+  } else if (G.st.over && !G.done) handleEvents(now);
+  G.last = now;
+  paint(now);
+}
+
+function handleEvents(now) {
+  const st = G.st;
+  for (const ev of st.events) {
+    if (ev.e === 'land') {
+      G.floats.push({ x: ev.x, y: ev.y, t: now, type: ev.type });
+      Sfx.chime(Math.min(11, 3 + (ev.score % 9)), 0, 0.7);
+      const s = app.querySelector('#score'); if (s) s.textContent = st.score;
+    } else if (ev.e === 'warn') {
+      Sfx.pop();
+    } else if (ev.e === 'near') {
+      Sfx.check(); Sfx.buzz(60);
+      if (G.ff) setFF(false);
+    } else if (ev.e === 'shiftWarn') {
+      toast(`Wind shifting in 10 s`);
+      Sfx.whoosh();
+    } else if (ev.e === 'shift') {
+      toast(`Wind ${String(st.wind).padStart(3, '0')}° ${st.windKt} kt — runways ${E.openEnds(st).join(' and ')} open`, 3200);
+      Sfx.arp(1);
+    } else if (ev.e === 'crash') {
+      G.crashAt = now; G.draw.clear(); setFF(false);
+      Sfx.thud(); Sfx.buzz(200);
+      gameOver();
+    }
+  }
+  st.events.length = 0;
+}
+
+function gameOver() {
+  const field = G.field, score = G.st.score, prev = data.best[field] || 0, isBest = score > prev;
+  if (isBest) data.best[field] = score;
+  data.total[field] = (data.total[field] || 0) + score;
+  save();
+  const keep = G;
+  setTimeout(() => {
+    if (G !== keep) return;
+    G.done = true;
+    if (isBest && score > 0) Sfx.fanfare(); else Sfx.sad();
+    sheet(`<div style="text-align:center">
+      <div class="kicker">Collision · ${E.FIELDS[field].name}</div>
+      <div class="big" style="margin:6px 0 4px">${score}</div>
+      <div class="muted" style="margin-bottom:6px">landed</div>
+      ${isBest && score > 0 ? '<span class="pill">New best</span>' : `<div class="muted">Best ${Math.max(prev, score)}</div>`}
+      <div class="stack" style="margin-top:16px"><button class="btn" id="again">Play again</button><button class="btn ghost" id="home">Airfields</button></div></div>`,
+    (m, close) => {
+      m.querySelector('#again').onclick = () => { close(); stopLoop(); G = null; startGame(field); };
+      m.querySelector('#home').onclick = () => { close(); stopLoop(); G = null; screen = 'home'; render(); };
+    });
+  }, 1400);
+}
+
+// ---- drawing --------------------------------------------------------------------------------
+function paint(now) {
+  if (!G) return;
+  const { ctx, st, dpr } = G, L = st.lay, S = L.S;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // ground: radar scope
+  const cx = L.w / 2, cy = L.h / 2, R = Math.hypot(L.w, L.h) / 2;
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+  g.addColorStop(0, P.ground2); g.addColorStop(1, P.ground);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, L.w, L.h);
+  ctx.strokeStyle = P.ring; ctx.lineWidth = 1;
+  for (let r = S * 0.25; r < R; r += S * 0.25) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.beginPath();
+  for (let a = 0; a < 12; a++) { const t = a * Math.PI / 6; ctx.moveTo(cx + Math.cos(t) * S * 0.12, cy + Math.sin(t) * S * 0.12); ctx.lineTo(cx + Math.cos(t) * R, cy + Math.sin(t) * R); }
+  ctx.stroke();
+
+  for (const rw of L.runways) drawRunway(ctx, st, rw, now);
+  drawPad(ctx, L.pad);
+  drawWind(ctx, st);
+
+  // paths under aircraft
+  for (const pl of st.planes) if (pl.mode === 'fly' && pl.path.length) {
+    ctx.save();
+    ctx.strokeStyle = P.type[pl.type]; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.lineWidth = pl.to ? 3 : 2.2;
+    ctx.globalAlpha = pl.to ? 0.9 : 0.75;
+    if (!pl.to) ctx.setLineDash([2, 7]);
+    ctx.beginPath(); ctx.moveTo(pl.x, pl.y);
+    for (const q of pl.path) ctx.lineTo(q.x, q.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // arrivals: chevron at the edge
+  for (const q of st.pending) {
+    const k = 0.5 + 0.5 * Math.sin(now * 10);
+    const ins = 0.05 * S, d = E.dirOf(q.hdg);
+    const x = Math.max(ins, Math.min(L.w - ins, q.x)), y = Math.max(ins, Math.min(L.h - ins, q.y));
+    ctx.save(); ctx.translate(x, y); ctx.rotate(q.hdg * Math.PI / 180);
+    ctx.globalAlpha = 0.45 + 0.55 * k; ctx.fillStyle = P.type[q.type]; ctx.strokeStyle = P.outline; ctx.lineWidth = 1.5;
+    const a = 0.04 * S;
+    ctx.beginPath(); ctx.moveTo(0, -a); ctx.lineTo(a * 0.9, a * 0.55); ctx.lineTo(0, a * 0.15); ctx.lineTo(-a * 0.9, a * 0.55); ctx.closePath();
+    ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+
+  // landing aircraft first (lower), then flying ones
+  const t = now;
+  for (const pl of st.planes) if (pl.mode === 'landing') drawPlane(ctx, pl, t, E.TYPES[pl.type].size * S);
+  for (const pl of st.planes) if (pl.mode === 'fly') {
+    if (pl.near) {
+      const k = 0.5 + 0.5 * Math.sin(now * 14);
+      ctx.save(); ctx.fillStyle = P.red; ctx.globalAlpha = 0.16 + 0.14 * k;
+      ctx.beginPath(); ctx.arc(pl.x, pl.y, E.CRASH * E.NEAR * S * 0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.8; ctx.strokeStyle = P.red; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    }
+    if (pl.to) { // cleared: soft halo
+      ctx.save(); ctx.strokeStyle = P.type[pl.type]; ctx.globalAlpha = 0.5; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(pl.x, pl.y, E.TYPES[pl.type].size * S * 0.62, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+    drawPlane(ctx, pl, t, E.TYPES[pl.type].size * S);
+  }
+
+  // +1 floats
+  G.floats = G.floats.filter(f => now - f.t < 1.1);
+  for (const f of G.floats) {
+    const u = (now - f.t) / 1.1;
+    ctx.save(); ctx.globalAlpha = 1 - u; ctx.fillStyle = P.type[f.type];
+    ctx.font = `800 ${Math.round(0.05 * S)}px -apple-system, system-ui, sans-serif`; ctx.textAlign = 'center';
+    ctx.strokeStyle = P.outline; ctx.lineWidth = 3; ctx.strokeText('+1', f.x, f.y - 0.04 * S - u * 0.08 * S);
+    ctx.fillText('+1', f.x, f.y - 0.04 * S - u * 0.08 * S); ctx.restore();
+  }
+
+  // crash
+  if (st.crash) {
+    const u = Math.min(1, (now - G.crashAt) / 0.9);
+    ctx.save(); ctx.strokeStyle = P.red; ctx.lineWidth = 4 * (1 - u) + 1; ctx.globalAlpha = 1 - u * 0.6;
+    ctx.beginPath(); ctx.arc(st.crash.x, st.crash.y, 0.04 * S + u * 0.16 * S, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(st.crash.x, st.crash.y, E.CRASH * S * 1.2, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawRunway(ctx, st, rw, now) {
+  const S = st.lay.S, open = E.activeEnd(rw, st.wind), col = P.type[rw.type];
+  const ang = rw.axis === 'h' ? Math.PI / 2 : 0; // draw along local y
+  ctx.save(); ctx.translate(rw.c.x, rw.c.y); ctx.rotate(ang);
+  const hl = rw.L / 2, hw = rw.W / 2;
+  ctx.fillStyle = P.asphalt; ctx.strokeStyle = col; ctx.lineWidth = 2;
+  roundRect(ctx, -hw, -hl, rw.W, rw.L, 3); ctx.fill(); ctx.globalAlpha = 0.8; ctx.stroke(); ctx.globalAlpha = 1;
+  // centerline
+  ctx.strokeStyle = P.mark; ctx.lineWidth = Math.max(1, rw.W * 0.06); ctx.setLineDash([rw.W * 0.5, rw.W * 0.4]);
+  ctx.beginPath(); ctx.moveTo(0, -hl + rw.W * 1.3); ctx.lineTo(0, hl - rw.W * 1.3); ctx.stroke(); ctx.setLineDash([]);
+  ctx.restore();
+  // ends: threshold bars + number, read from the approach
+  for (const e of rw.ends) {
+    const on = e === open;
+    ctx.save(); ctx.translate(e.thr.x, e.thr.y); ctx.rotate(e.hdg * Math.PI / 180);
+    // local frame: +y toward the approach, -y down the runway
+    ctx.fillStyle = P.mark; ctx.globalAlpha = on ? 1 : 0.35;
+    const bars = 4, bw = rw.W * 0.09, gap = (rw.W * 0.8) / bars;
+    for (let i = 0; i < bars; i++) { const x = -rw.W * 0.4 + gap * (i + 0.5) - bw / 2; ctx.fillRect(x, -rw.W * 0.45, bw, rw.W * 0.38); }
+    ctx.font = `700 ${Math.round(rw.W * 0.5)}px -apple-system, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(e.num, 0, -rw.W * 0.85);
+    ctx.globalAlpha = 1;
+    if (on) { // approach chevrons, pulsing inward
+      ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const a = rw.W * 0.45;
+      for (let i = 0; i < 3; i++) {
+        const ph = ((now * 1.2 - i * 0.33) % 1 + 1) % 1;
+        ctx.globalAlpha = 0.25 + 0.75 * (1 - ph);
+        const y = 0.035 * S + i * 0.045 * S;
+        ctx.beginPath(); ctx.moveTo(-a, y + a * 0.6); ctx.lineTo(0, y); ctx.lineTo(a, y + a * 0.6); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+}
+
+function drawPad(ctx, pad) {
+  ctx.save();
+  ctx.fillStyle = P.asphalt; ctx.strokeStyle = P.type.heli; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(pad.x, pad.y, pad.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = P.mark; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.6;
+  ctx.beginPath(); ctx.arc(pad.x, pad.y, pad.r * 0.78, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.fillStyle = P.mark; ctx.font = `800 ${Math.round(pad.r * 0.95)}px -apple-system, system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('H', pad.x, pad.y + 1);
+  ctx.restore();
+}
+
+function drawWind(ctx, st) {
+  const S = st.lay.S, x = 0.08 * S, y = 0.08 * S, r = 0.045 * S;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = P.sub; ctx.globalAlpha = 0.5; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = 1;
+  // arrow blows FROM the wind direction, pointing downwind
+  ctx.rotate((st.wind + 180) * Math.PI / 180);
+  ctx.strokeStyle = P.ink; ctx.fillStyle = P.ink; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, r * 0.8); ctx.lineTo(0, -r * 0.55); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -r * 0.95); ctx.lineTo(r * 0.35, -r * 0.45); ctx.lineTo(-r * 0.35, -r * 0.45); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.fillStyle = P.sub; ctx.font = `600 ${Math.max(11, Math.round(0.032 * S))}px -apple-system, system-ui, sans-serif`; ctx.textBaseline = 'middle';
+  ctx.fillText(`${String(st.wind).padStart(3, '0')}° ${st.windKt}kt`, x + r + 8, y);
+  if (E.FIELDS[st.field].shifts && st.shiftWarned && st.t < st.nextShift) {
+    ctx.fillStyle = P.red; ctx.fillText(`shift in ${Math.ceil(st.nextShift - st.t)}`, x + r + 8, y + Math.max(14, 0.042 * S));
+  }
+  ctx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
+</script>
+</body>
+</html>
