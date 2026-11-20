@@ -5,30 +5,56 @@
   'use strict';
 
   const TYPES = {
-    jet:  { name: 'Jet',        speed: 0.085, size: 0.085, weight: 0.42 },
-    prop: { name: 'Prop',       speed: 0.062, size: 0.074, weight: 0.38 },
-    heli: { name: 'Helicopter', speed: 0.048, size: 0.068, weight: 0.20 },
+    jet:   { name: 'Jet',        speed: 0.085, size: 0.085, weight: 0.42 },
+    prop:  { name: 'Prop',       speed: 0.062, size: 0.074, weight: 0.38 },
+    heli:  { name: 'Helicopter', speed: 0.048, size: 0.068, weight: 0.20 },
+    // Heavies show up once the field is busy: fastest, biggest, long runway, and a wider
+    // separation bubble (wake turbulence).
+    heavy: { name: 'Heavy',      speed: 0.095, size: 0.115, weight: 0.16, from: 15, lands: 'jet', wake: 1.35 },
   };
   // Airfields. Positions are fractions of width/height; lengths are fractions of S.
   // Runway ends: hdg = landing heading over that end (27 = fly west, touch down at the east end).
+  // Runways: hdg = heading of the lower-numbered end (9-27 → 90, 4-22 → 40); the prop runway is
+  // placed by where it crosses the jet runway: cross = [fraction along 9-27 from the 9 end,
+  // fraction along 4-22 from the 4 end].
   const FIELDS = {
     home: {
-      name: 'Home Field', blurb: 'Steady wind. Learn the pattern.', shifts: false, wind: 300,
+      name: 'Home Field', blurb: 'Steady wind. Learn the pattern.', shifts: false, wind: 250,
       runways: [
-        { type: 'jet',  x: 0.50, y: 0.68, axis: 'h', len: 0.52 },
-        { type: 'prop', x: 0.78, y: 0.33, axis: 'v', len: 0.34 },
+        { type: 'jet',  x: 0.50, y: 0.60, hdg: 90, len: 0.52 },
+        { type: 'prop', hdg: 40, len: 0.40, cross: [0.62, 0.45] },
       ],
-      pad: { x: 0.24, y: 0.35 },
+      pad: { x: 0.22, y: 0.30 },
+      // Landscape screens (wider than tall) use their own arrangement so every approach fits.
+      wide: {
+        runways: [
+          { type: 'jet',  x: 0.45, y: 0.62, hdg: 90, len: 0.50 },
+          { type: 'prop', hdg: 40, len: 0.36, cross: [0.62, 0.45] },
+        ],
+        pad: { x: 0.20, y: 0.35 },
+      },
     },
     gusty: {
-      name: 'Crosswind', blurb: 'Wind shifts. Only into-wind runways are open.', shifts: true, wind: 300,
+      name: 'Crosswind', blurb: 'Wind shifts. Only into-wind runways are open.', shifts: true, wind: 250,
       runways: [
-        { type: 'jet',  x: 0.30, y: 0.47, axis: 'v', len: 0.50 },
-        { type: 'prop', x: 0.62, y: 0.80, axis: 'h', len: 0.30 },
+        { type: 'jet',  x: 0.50, y: 0.45, hdg: 90, len: 0.52 },
+        { type: 'prop', hdg: 40, len: 0.40, cross: [0.30, 0.60] },
       ],
-      pad: { x: 0.72, y: 0.30 },
+      pad: { x: 0.75, y: 0.78 },
+      wide: {
+        runways: [
+          { type: 'jet',  x: 0.50, y: 0.50, hdg: 90, len: 0.50 },
+          { type: 'prop', hdg: 40, len: 0.36, cross: [0.30, 0.60] },
+        ],
+        pad: { x: 0.82, y: 0.30 },
+      },
     },
   };
+  const landsOn = type => TYPES[type].lands || type;
+  const wakeOf = type => TYPES[type].wake || 1;
+  const isWide = (w, h) => w > h * 1.15;
+  // Size unit. Landscape gets a bigger unit (up to 1.15 × height) so a wide screen isn't empty.
+  const unit = (w, h) => isWide(w, h) ? Math.min(h * 1.15, w * 0.55) : Math.min(w, h);
   const APPROACH = 0.19;     // capture funnel length beyond the threshold, × S
   const ALIGN = 50;          // max heading error (deg) to be captured without a cleared path
   const CRASH = 0.042;       // separation below which two aircraft collide, × S
@@ -42,7 +68,7 @@
   const dirOf = hdg => ({ x: Math.sin(rad(hdg)), y: -Math.cos(rad(hdg)) });
   const bearing = (a, b) => norm(Math.atan2(b.x - a.x, -(b.y - a.y)) * 180 / Math.PI);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const numOf = hdg => String(Math.round(hdg / 10) || 36).padStart(2, '0');
+  const numOf = hdg => String(Math.round(hdg / 10) || 36); // US style: 9, 27, 4, 22
 
   function rng(seed) { // mulberry32
     let a = seed >>> 0;
@@ -57,19 +83,26 @@
 
   // Concrete geometry for a field at a given size.
   function layout(fieldId, w, h) {
-    const f = FIELDS[fieldId], S = Math.min(w, h);
-    const runways = f.runways.map((r, i) => {
+    const wide = isWide(w, h), F = FIELDS[fieldId], f = wide && F.wide ? F.wide : F, S = unit(w, h);
+    const runways = [];
+    f.runways.forEach((r, i) => {
       const L = r.len * S, W = (r.type === 'jet' ? 0.05 : 0.042) * S;
-      const hdgs = r.axis === 'h' ? [90, 270] : [360, 180];
-      const c = { x: r.x * w, y: r.y * h };
+      const hdgs = [r.hdg, norm(r.hdg + 180)], d0 = dirOf(r.hdg);
+      let c;
+      if (r.cross) { // centre so that fraction u of this runway sits on fraction a of runway 0
+        const base = runways[0], [a, u] = r.cross;
+        const t9 = base.ends[0].thr, bd = base.ends[0].dir;
+        const X = { x: t9.x + bd.x * base.L * a, y: t9.y + bd.y * base.L * a };
+        c = { x: X.x - d0.x * (u - 0.5) * L, y: X.y - d0.y * (u - 0.5) * L };
+      } else c = { x: r.x * w, y: r.y * h };
       const ends = hdgs.map(hdg => {
         const d = dirOf(hdg);
         return { hdg, num: numOf(hdg), dir: d, thr: { x: c.x - d.x * L / 2, y: c.y - d.y * L / 2 } };
       });
-      return { i, type: r.type, c, L, W, axis: r.axis, ends };
+      runways.push({ i, type: r.type, c, L, W, hdg: r.hdg, ends });
     });
     const pad = { type: 'heli', x: f.pad.x * w, y: f.pad.y * h, r: 0.055 * S };
-    return { w, h, S, runways, pad };
+    return { w, h, S, wide, runways, pad };
   }
 
   // Runway end open for landing: the one most into the wind.
@@ -95,7 +128,7 @@
       return dist(p, lay.pad) <= lay.pad.r * 1.1 ? { kind: 'pad', pts: [{ x: lay.pad.x, y: lay.pad.y }] } : null;
     }
     for (const rw of lay.runways) {
-      if (rw.type !== type) continue;
+      if (rw.type !== landsOn(type)) continue;
       const e = activeEnd(rw, st.wind);
       const s = inFunnel(lay, rw, e, p);
       if (s == null || s > rw.L * 0.2) continue;
@@ -110,7 +143,7 @@
   function create(fieldId, w, h, seed) {
     const f = FIELDS[fieldId];
     const st = {
-      field: fieldId, t: 0, score: 0, landed: { jet: 0, prop: 0, heli: 0 },
+      field: fieldId, t: 0, score: 0, landed: { jet: 0, prop: 0, heli: 0, heavy: 0 },
       planes: [], pending: [], nextSpawn: 1.2, seq: 0,
       wind: f.wind, windKt: 12, nextShift: f.shifts ? 70 : Infinity, shiftWarned: false,
       over: false, crash: null, events: [], rand: rng(seed == null ? (Math.random() * 2 ** 32) >>> 0 : seed),
@@ -123,19 +156,22 @@
   function resize(st, w, h) {
     const o = st.lay;
     if (o.w === w && o.h === h) return;
-    const sx = w / o.w, sy = h / o.h, k = Math.min(w, h) / o.S;
+    const sx = w / o.w, sy = h / o.h, k = unit(w, h) / o.S;
     const mv = p => { p.x *= sx; p.y *= sy; };
     st.lay = layout(st.field, w, h);
+    const flipped = st.lay.wide !== o.wide; // rotated: runways moved, so old paths mean nothing
     for (const pl of st.planes) {
       mv(pl); pl.path.forEach(mv); (pl.lpath || []).forEach(mv);
       pl.spd *= k;
+      if (flipped && pl.mode === 'fly') { pl.path = []; pl.to = null; }
     }
     for (const q of st.pending) mv(q);
   }
 
-  function pickType(r) {
-    let x = r();
-    for (const [k, t] of Object.entries(TYPES)) { if ((x -= t.weight) < 0) return k; }
+  function pickType(r, score) {
+    const pool = Object.entries(TYPES).filter(([, t]) => !t.from || score >= t.from);
+    let x = r() * pool.reduce((a, [, t]) => a + t.weight, 0);
+    for (const [k, t] of pool) { if ((x -= t.weight) < 0) return k; }
     return 'jet';
   }
 
@@ -145,7 +181,7 @@
 
   function queueArrival(st) {
     const { w, h, S } = st.lay, r = st.rand;
-    const type = pickType(r);
+    const type = pickType(r, st.score);
     for (let tries = 0; tries < 12; tries++) {
       const side = Math.floor(r() * 4), u = 0.12 + r() * 0.76;
       const p = side === 0 ? { x: u * w, y: 0 } : side === 1 ? { x: w, y: u * h } : side === 2 ? { x: u * w, y: h } : { x: 0, y: u * h };
@@ -154,6 +190,7 @@
       const aim = { x: (0.3 + r() * 0.4) * w, y: (0.3 + r() * 0.4) * h };
       st.pending.push({ type, x: p.x, y: p.y, side, hdg: bearing(p, aim), at: st.t + WARN });
       st.events.push({ e: 'warn', type });
+      if (type === 'heavy' && !st.heavySeen) { st.heavySeen = true; st.events.push({ e: 'firstHeavy' }); }
       return true;
     }
     return false;
@@ -201,7 +238,7 @@
       return null;
     }
     for (const rw of lay.runways) {
-      if (rw.type !== pl.type) continue;
+      if (rw.type !== landsOn(pl.type)) continue;
       const e = activeEnd(rw, st.wind);
       const s = inFunnel(lay, rw, e, pl);
       if (s == null || s < -rw.W * 0.6) continue;
@@ -223,10 +260,13 @@
   }
 
   function shiftWind(st) {
-    const r = st.rand, quad = Math.floor(norm(st.wind) / 90);
-    let q = quad;
-    while (q === quad) q = Math.floor(r() * 4);
-    st.wind = q * 90 + 22 + Math.round(r() * 46);
+    // New wind that opens a different pair of ends, each with a real headwind component.
+    const r = st.rand, before = openEnds(st).join();
+    for (let k = 0; k < 200; k++) {
+      const wd = 10 * (1 + Math.floor(r() * 36));
+      const good = st.lay.runways.every(rw => Math.cos(rad(wd - activeEnd(rw, wd).hdg)) >= 0.45);
+      if (good && openEnds(st, wd).join() !== before) { st.wind = wd; break; }
+    }
     st.windKt = 8 + Math.round(r() * 14);
     st.nextShift = st.t + 65 + r() * 35;
     st.shiftWarned = false;
@@ -301,14 +341,14 @@
     let anyNear = false;
     for (const pl of air) { pl.wasNear = pl.near; pl.near = false; }
     for (let i = 0; i < air.length; i++) for (let j = i + 1; j < air.length; j++) {
-      const a = air[i], b = air[j], g = dist(a, b);
-      if (g < R) {
+      const a = air[i], b = air[j], g = dist(a, b), r = R * Math.max(wakeOf(a.type), wakeOf(b.type));
+      if (g < r) {
         st.over = true;
         st.crash = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, ids: [a.id, b.id] };
         st.events.push({ e: 'crash' });
         return;
       }
-      if (g < R * NEAR) { a.near = b.near = true; anyNear = true; }
+      if (g < r * NEAR) { a.near = b.near = true; anyNear = true; }
     }
     if (air.some(pl => pl.near && !pl.wasNear)) st.events.push({ e: 'near' });
     st.anyNear = anyNear;
@@ -318,7 +358,7 @@
   function autoPath(st, pl) {
     const lay = st.lay;
     if (pl.type === 'heli') return { pts: [{ x: lay.pad.x, y: lay.pad.y }], to: { kind: 'pad', pts: [] } };
-    const rw = lay.runways.find(r => r.type === pl.type), e = activeEnd(rw, st.wind);
+    const rw = lay.runways.find(r => r.type === landsOn(pl.type)), e = activeEnd(rw, st.wind);
     const A = APPROACH * lay.S * 0.8;
     const fix = { x: e.thr.x - e.dir.x * A, y: e.thr.y - e.dir.y * A };
     const pts = [];
@@ -331,7 +371,7 @@
   const api = {
     TYPES, FIELDS, STEP, CRASH, NEAR, WARN, APPROACH,
     rng, layout, activeEnd, inFunnel, snap, create, resize, setPath, step, autoPath, openEnds,
-    dist, bearing, dirOf, angDiff, numOf, interval, cap,
+    dist, bearing, dirOf, angDiff, numOf, interval, cap, landsOn, wakeOf, unit, isWide,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Tower = api;
