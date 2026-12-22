@@ -2,7 +2,7 @@
 // Opening any game online once stores all of them. Online, pages load fresh from the network
 // (so a move link never meets old code); with no signal, or a network that stalls, the saved copy is used.
 // Bump VERSION when FILES changes.
-const VERSION = 'mosaic-v10';
+const VERSION = 'mosaic-v11';
 const FILES = [
   './', 'index.html', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png', 'sfx.js', 'theme.js', 'theme.css',
   'mosaic/', 'mosaic/index.html', 'mosaic/engine.js', 'mosaic/bot.js', 'mosaic/manifest.json', 'mosaic/icon.svg', 'mosaic/icon-180.png', 'mosaic/icon-512.png',
@@ -14,6 +14,13 @@ const FILES = [
   'reckoning/art/pirate.jpg', 'reckoning/art/turncoat.jpg', 'reckoning/art/captain.jpg', 'reckoning/art/siren.jpg', 'reckoning/art/flag.jpg', 'reckoning/art/hero.jpg',
   'reckoning/art/anchors.jpg', 'reckoning/art/coins.jpg', 'reckoning/art/compasses.jpg', 'reckoning/art/storms.jpg',
   'reckoning/art/kraken.jpg', 'reckoning/art/whale.jpg', 'reckoning/art/loot.jpg',
+  'tally/', 'tally/app.js', 'tally/art.js', 'tally/cards/real/F.webp', 'tally/cards/real/G.webp', 'tally/cards/real/K.webp',
+  'tally/cards/real/N.webp', 'tally/cards/real/P.webp', 'tally/cards/real/S.webp', 'tally/cards/real/W1.webp', 'tally/cards/real/W2.webp', 'tally/cards/real/W3.webp',
+  'tally/cards/real/W4.webp', 'tally/cards/real/W5.webp', 'tally/cards/real/X.webp', 'tally/cards/toon/F.webp', 'tally/cards/toon/G.webp', 'tally/cards/toon/K.webp',
+  'tally/cards/toon/N.webp', 'tally/cards/toon/P.webp', 'tally/cards/toon/S.webp', 'tally/cards/toon/W1.webp', 'tally/cards/toon/W2.webp', 'tally/cards/toon/W3.webp',
+  'tally/cards/toon/W4.webp', 'tally/cards/toon/W5.webp', 'tally/cards/toon/X.webp', 'tally/engine.js', 'tally/fonts/grenze-gotisch-latin-600-normal.woff2', 'tally/fonts/grenze-gotisch-latin-800-normal.woff2',
+  'tally/fonts/grenze-latin-400-italic.woff2', 'tally/fonts/grenze-latin-400-normal.woff2', 'tally/fonts/grenze-latin-600-normal.woff2', 'tally/grain.png', 'tally/icon-180.png', 'tally/icon.svg',
+  'tally/index.html', 'tally/lang.js', 'tally/manifest.json', 'tally/style.css', 'tally/table.js', 'tally/icon-512.png',
 ];
 const WAIT = 4000;
 

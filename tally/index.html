@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dead Man's Tally</title>
+<meta name="description" content="Call how many tricks you will win, then live with it. A ghost-pirate card game against the computer.">
+<meta name="theme-color" content="#0f2226">
+<meta property="og:title" content="Dead Man's Tally">
+<meta property="og:description" content="Call how many tricks you will win, then live with it. A ghost-pirate card game against the computer.">
+<meta property="og:type" content="website">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dead Man's Tally">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preload" href="fonts/grenze-gotisch-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="sprite"></div>
+<div id="lamp" aria-hidden="true"></div>
+<main id="app"></main>
+<div id="overlay"></div>
+<div id="refscrim" data-a="closeRef"></div>
+<aside id="ref" hidden><div class="tabs"></div><div class="panel" data-a="closeRef"></div></aside>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>This game needs JavaScript turned on.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
