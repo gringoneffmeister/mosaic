@@ -46,6 +46,34 @@ eq(bonus(P, TF, C), 30, 'Turncoat as flag is no pirate');
 eq(bonus(C, M), 40);
 eq(bonus(n(1, 14), P, C, M), 50, 'rulebook example');
 
+// Sea cards.
+const K = R.KRAKEN, W = R.WHALE, L = R.LOOT;
+const res = (...cs) => { const x = R.resolve(trick(cs)); return [x.win, x.lead]; };
+eq(res(n(0, 5), K, n(0, 9)), [-1, 2], 'Kraken: no winner, the would-be winner leads');
+eq(res(K, P, C, M), [-1, 3]);
+eq(res(K, F, L), [-1, 1]);
+eq(res(n(3, 2), P, n(1, 14), C, W), [2, 2], 'White Whale, rulebook example');
+eq(res(n(3, 9), n(0, 9), W), [0, 0], 'tie: first played');
+eq(res(W, P, F), [-1, 0], 'only specials: destroyed, the whale leads');
+eq(res(K, n(0, 5), W, P), [1, 1], 'second monster counts: whale');
+eq(res(W, n(0, 5), K, P), [-1, 3], 'second monster counts: Kraken');
+eq(win(L, n(1, 3), n(1, 5)), 2, 'loot loses');
+eq(win(L, F, L + 1), 0, 'loot counts as a flag when all are flags');
+eq(R.legal([n(0, 3), n(1, 9)], trick([L, n(1, 2)])), [n(1, 9)], 'loot led: next card sets the suit');
+eq(R.legal([n(0, 3), n(1, 9)], trick([K, n(1, 2)])).length, 2, 'monster led: no suit');
+eq(R.legal([n(0, 3), n(1, 9), K, L], trick([n(1, 2)])), [n(1, 9), K, L]);
+eq(bonus(n(1, 14), P, C, W), 10, 'whale: 14 pays, characters do not');
+eq(bonus(n(1, 14), P, C, K), 0);
+const round = (cs, bids) => {
+  const r = { hands: cs.map(c => [c]), won: cs.map(() => 0), bonus: cs.map(() => 0), bids, loot: [], trick: [], turn: 0 };
+  cs.forEach(c => R.playInto(r, c));
+  return R.settle(r, 1).points;
+};
+eq(round([L, P, F], [0, 1, 0]), [30, 40, 10], 'loot: both made it');
+eq(round([L, P, F], [1, 1, 0]), [-10, 20, 10], 'loot: one missed');
+eq(round([L, F, F + 1], [1, 0, 0]), [20, 10, 10], 'winning your own loot pays nothing');
+eq(round([L, P, K], [0, 0, 0]), [10, 10, 10], 'loot sunk by the Kraken');
+
 // Round scores (rulebook examples).
 eq(R.roundScore(5, 3, 3, 0), 60);
 eq(R.roundScore(5, 3, 3, 30), 90);
@@ -66,8 +94,9 @@ eq(R.legal(hand, trick([F, M, n(1, 2)])).length, 7, 'flag, then a character: no 
 let seed = 1;
 const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
 for (let k = 0; k < 120; k++) {
-  const np = 3 + (k % 4), plan = ['full', 'brawl', 'quick'][k % 3];
-  const g = R.newGame(Array.from({ length: np }, (_, i) => 'p' + i), k * 7919, k, plan);
+  const np = 3 + (k % 4), plan = ['full', 'brawl', 'quick'][k % 3], sea = k % 5 < 3;
+  const g = R.newGame(Array.from({ length: np }, (_, i) => 'p' + i), k * 7919, k, plan, sea);
+  eq(R.initial(g).deck.length, sea ? 74 : 70);
   const s = R.initial(g), leads = [];
   let round = -1;
   while (!s.over) {
@@ -84,11 +113,14 @@ for (let k = 0; k < 120; k++) {
     R.step(s, a);
   }
   leads.forEach((x, i) => i && eq(x, (leads[i - 1] + 1) % np, 'first lead moves left'));
-  s.history.forEach(h => eq(h.won.reduce((a, b) => a + b), h.cards, 'every trick won once'));
+  s.history.forEach(h => eq(h.won.reduce((a, b) => a + b), h.cards - h.tricks.filter(t => t.winner < 0).length, 'every trick won once or sunk'));
   eq(s.scores, s.scores.map((_, p) => s.history.reduce((a, h) => a + h.points[p], 0)));
   eq(R.replay(g).scores, s.scores, 'replay matches');
   bad(() => R.act(g, { p: 0, bid: 0 }), 'over');
 }
+
+// Games from before the sea cards still deal the same hands.
+eq(R.initial(R.newGame(['a', 'b', 'c'], 12345, 1, 'quick')).r.hands, [[1,3,20,43,46],[9,16,17,28,48],[21,31,38,55,62]]);
 
 // Illegal actions.
 const g = R.newGame(['a', 'b', 'c'], 5, 1);
@@ -106,7 +138,7 @@ eq('hands' in view || 'seed' in view, false);
 // Text games: every position survives the trip through a link; damaged links are refused.
 for (let k = 0; k < 30; k++) {
   const np = 3 + (k % 4), names = ['José', 'B', 'Ana María', 'D', 'E', 'F'].slice(0, np), bots = names.map((_, p) => (p < 2 ? null : 'hard'));
-  const g = R.newTextGame(names, k * 104729, k + 4000000000, ['full', 'brawl', 'quick'][k % 3], bots), s = R.initial(g);
+  const g = R.newTextGame(names, k * 104729, k + 4000000000, ['full', 'brawl', 'quick'][k % 3], bots, k % 2 === 0), s = R.initial(g);
   while (!s.over) {
     if (g.acts.length % 9 === 0) eq(R.decode(R.encode(g)), g, 'round trip');
     const p = R.nextActor(s);

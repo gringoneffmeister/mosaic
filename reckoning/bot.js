@@ -9,7 +9,7 @@
   // Rough chance that a card takes a trick.
   function strength(c, n) {
     const k = R.kind(c);
-    if (k === 'flag') return 0;
+    if (k === 'flag' || k === 'loot' || k === 'kraken' || k === 'whale') return 0;
     if (k === 'captain') return 0.93;
     if (k === 'pirate') return 0.8;
     if (k === 'siren') return 0.6;
@@ -43,8 +43,7 @@
 
   // One random deal of the unseen cards that fits what everyone has shown.
   function sample(v, rand) {
-    const known = new Set(v.seen.concat(v.hand)), pool = [];
-    for (let c = 0; c < R.DECK; c++) if (!known.has(c)) pool.push(c);
+    const known = new Set(v.seen.concat(v.hand)), pool = v.deck.filter(c => !known.has(c));
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const hands = Array.from({ length: v.n }, () => []);
     hands[v.me] = v.hand.slice();
@@ -74,9 +73,9 @@
       const hands = sample(v, rand);
       for (let b = lo; b <= hi; b++) {
         const r = { hands: hands.map(h => h.slice()), won: Array(v.n).fill(0), bonus: Array(v.n).fill(0),
-          bids: hands.map((h, p) => (p === v.me ? b : ruleBid(h, v.n))), trick: [], turn: v.turn };
+          bids: hands.map((h, p) => (p === v.me ? b : ruleBid(h, v.n))), loot: [], trick: [], turn: v.turn };
         playOut(r, v.n);
-        total[b] += R.roundScore(v.cards, b, r.won[v.me], r.bonus[v.me]);
+        total[b] += R.settle(r, v.cards).points[v.me];
       }
     }
     return +maxBy(Object.keys(total), b => total[b]);
@@ -89,11 +88,10 @@
     for (let k = 0; k < sims; k++) {
       const hands = sample(v, rand);
       opts.forEach((c, i) => {
-        const r = { hands: hands.map(h => h.slice()), won: v.won.slice(), bonus: v.bonus.slice(), bids: v.bids, trick: v.trick.slice(), turn: v.me };
+        const r = { hands: hands.map(h => h.slice()), won: v.won.slice(), bonus: v.bonus.slice(), bids: v.bids, loot: v.loot, trick: v.trick.slice(), turn: v.me };
         R.playInto(r, c);
         playOut(r, v.n);
-        r.won.forEach((w, p) => {
-          const pts = R.roundScore(v.cards, v.bids[p], w, r.bonus[p]);
+        R.settle(r, v.cards).points.forEach((pts, p) => {
           total[i] += p === v.me ? pts : (-0.3 * pts) / (v.n - 1); // spoiling a rival's bid is worth a little
         });
       });

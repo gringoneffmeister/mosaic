@@ -2,7 +2,7 @@
 // Opening any game online once stores all of them. Online, pages load fresh from the network
 // (so a move link never meets old code); with no signal, or a network that stalls, the saved copy is used.
 // Bump VERSION when FILES changes.
-const VERSION = 'mosaic-v8';
+const VERSION = 'mosaic-v9';
 const FILES = [
   './', 'index.html', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png', 'sfx.js', 'theme.js', 'theme.css',
   'mosaic/', 'mosaic/index.html', 'mosaic/engine.js', 'mosaic/bot.js', 'mosaic/manifest.json', 'mosaic/icon.svg', 'mosaic/icon-180.png', 'mosaic/icon-512.png',
@@ -13,6 +13,7 @@ const FILES = [
   'reckoning/', 'reckoning/index.html', 'reckoning/engine.js', 'reckoning/bot.js', 'reckoning/manifest.json', 'reckoning/icon.svg', 'reckoning/icon-180.png', 'reckoning/icon-512.png',
   'reckoning/art/pirate.jpg', 'reckoning/art/turncoat.jpg', 'reckoning/art/captain.jpg', 'reckoning/art/siren.jpg', 'reckoning/art/flag.jpg', 'reckoning/art/hero.jpg',
   'reckoning/art/anchors.jpg', 'reckoning/art/coins.jpg', 'reckoning/art/compasses.jpg', 'reckoning/art/storms.jpg',
+  'reckoning/art/kraken.jpg', 'reckoning/art/whale.jpg', 'reckoning/art/loot.jpg',
 ];
 const WAIT = 4000;
 

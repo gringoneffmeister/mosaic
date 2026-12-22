@@ -1,4 +1,4 @@
-// node bot-test.js — computer players: legal, fast enough, levels ranked.
+// node bot-test.js [part 0-3] — computer players: legal, fast enough, levels ranked.
 const R = require('./engine.js');
 const B = require('./bot.js');
 const assert = require('assert');
@@ -17,7 +17,7 @@ function match(levels, deals, plan) {
   let rounds = 0;
   for (let k = 0; k < deals * n; k++) {
     const seat = levels.map((_, i) => levels[(i + k) % n]), rand = rng(k + 99);
-    const s = R.initial(R.newGame(seat, 1000 + ((k / n) | 0), k, plan));
+    const s = R.initial(R.newGame(seat, 1000 + ((k / n) | 0), k, plan, k % 2 === 1));
     while (!s.over) {
       const p = s.phase === 'bid' ? s.r.bids.findIndex(b => b == null) : s.r.turn, v = R.viewOf(s, p), t0 = performance.now();
       R.step(s, s.phase === 'bid' ? { p, bid: B.bid(v, seat[p], rand) } : { p, play: B.play(v, seat[p], rand) }); // throws if illegal
@@ -35,10 +35,12 @@ function match(levels, deals, plan) {
   return out;
 }
 
-const a = match(['easy', 'medium', 'easy', 'medium'], 60, 'full');
-assert.ok(a.medium.avg > a.easy.avg, 'medium beats easy');
-const b = match(['medium', 'hard', 'medium', 'hard'], 10, 'full');
-assert.ok(b.hard.avg > b.medium.avg, 'hard beats medium');
-match(['easy', 'medium', 'hard'], 8, 'full');
-match(['hard', 'hard', 'hard', 'hard', 'hard', 'hard'], 2, 'brawl');
+// Parts don't depend on each other: run `node bot-test.js 0` … `3` side by side, or all with no argument.
+const parts = [
+  () => { const r = match(['easy', 'medium', 'easy', 'medium'], 60, 'full'); assert.ok(r.medium.avg > r.easy.avg, 'medium beats easy'); },
+  () => { const r = match(['medium', 'hard', 'medium', 'hard'], 10, 'full'); assert.ok(r.hard.avg > r.medium.avg, 'hard beats medium'); },
+  () => match(['easy', 'medium', 'hard'], 8, 'full'),
+  () => match(['hard', 'hard', 'hard', 'hard', 'hard', 'hard'], 2, 'brawl'),
+];
+(process.argv[2] ? [parts[+process.argv[2]]] : parts).forEach(f => f());
 console.log(`bots: ${moves} legal moves, slowest ${worst.toFixed(0)} ms`);

@@ -41,7 +41,7 @@ h1 { font-size: 34px; margin: 0 0 2px; letter-spacing: -.02em; line-height: 1.15
 .seg { display: flex; background: var(--mantle); border-radius: 10px; padding: 3px; }
 .seg button { flex: 1; padding: 8px 4px; border-radius: 8px; color: var(--sub); }
 .seg button.on { background: var(--surface2); color: var(--text); font-weight: 650; }
-.how { font-size: 13px; color: var(--sub); } .how b { color: var(--text); }
+.how { font-size: 13px; color: var(--sub); } .how b { color: var(--text); } .how .cd b { color: inherit; }
 
 /* cards: same faces in every theme */
 .cd { width: var(--w); height: calc(var(--w) * 1.4); border-radius: calc(var(--w) * .14); flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -72,7 +72,7 @@ h1 { font-size: 34px; margin: 0 0 2px; letter-spacing: -.02em; line-height: 1.15
 .spot.turn { border: 2px dashed #fab387; border-radius: 9px; display: grid; place-items: center; font-size: 12px; color: #fab387; }
 .spot .cd.win { box-shadow: 0 0 0 3px #a6e3a1; }
 .spot .led { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); font-size: 9px; font-weight: 700; background: #0e1626; color: #b9c4d8; border-radius: 6px; padding: 0 5px; }
-.say { text-align: center; font-size: 13px; min-height: 19px; margin-top: 9px; color: #d5deee; }
+.say { text-align: center; font-size: 13px; line-height: 1.3; min-height: 34px; margin-top: 8px; color: #d5deee; }
 .need { background: var(--surface); border-radius: 12px; padding: 8px 13px; margin: 10px 0; display: flex; align-items: center; justify-content: space-between; }
 .need b { font-size: 18px; font-variant-numeric: tabular-nums; } .need .ok { color: var(--green); font-weight: 650; } .need .bad { color: var(--red); font-weight: 650; }
 
@@ -154,6 +154,9 @@ const FACES = {
   captain: { name: 'Captain', bg: '#c2600f', img: 'art/captain.jpg' },
   siren: { name: 'Siren', bg: '#12857f', img: 'art/siren.jpg' },
   flag: { name: 'Flag', bg: '#70768e', img: 'art/flag.jpg' },
+  kraken: { name: 'Kraken', bg: '#5b2146', img: 'art/kraken.jpg' },
+  whale: { name: 'White Whale', short: 'Whale', bg: '#3d6d8f', img: 'art/whale.jpg' },
+  loot: { name: 'Loot', bg: '#3f5a2a', img: 'art/loot.jpg' },
 };
 const svg = (art, ink) => `<svg viewBox="0 0 24 24" fill="none" stroke="${ink}" color="${ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${art}</svg>`;
 const face = c => FACES[R.cardOf(c) === R.TURNCOAT ? 'turncoat' : R.kind(c)];
@@ -168,7 +171,7 @@ function cardHtml(c, cls = '', attrs = '', tag = 'div') {
     return `<${tag} class="cd nu ${t ? 'trump' : ''} ${cls}" style="background-image:url(${q.img})${t ? '' : `;color:${q.ink}`}" ${attrs} aria-label="${cardName(c)}"><span class="no1"><b>${R.value(c)}</b>${svg(q.art, q.ink)}</span></${tag}>`;
   }
   const f = face(c);
-  return `<${tag} class="cd sp ${cls}" style="background-color:${f.bg};background-image:url(${f.img})" ${attrs} aria-label="${cardName(c)}"><b>${c === R.TURNCOAT_FLAG ? 'as Flag' : f.name}</b></${tag}>`;
+  return `<${tag} class="cd sp ${cls}" style="background-color:${f.bg};background-image:url(${f.img})" ${attrs} aria-label="${cardName(c)}"><b>${c === R.TURNCOAT_FLAG ? 'as Flag' : f.short || f.name}</b></${tag}>`;
 }
 
 // ---- state ----
@@ -180,7 +183,7 @@ let busy = false;      // true while computers play or a trick is being shown
 let hurry = null;      // resolves the current pause early (tap the table)
 let sel = null, bidPick = null, say = '', lastTrick = null;
 let queue = [];        // moves from a link that this phone hasn't shown yet
-let form = Object.assign({ n: 4, level: 'medium', plan: 'full', opp: 'computer', friends: ['', '', '', '', ''], name: store.get('mosaic:name') || '' }, store.get(PREF));
+let form = Object.assign({ n: 4, level: 'medium', plan: 'full', sea: 'on', opp: 'computer', friends: ['', '', '', '', ''], name: store.get('mosaic:name') || '' }, store.get(PREF));
 // Texts in a whole game (people → texts): simulated games at the low end, browser test games at the high end.
 const TEXTS = { quick: { 2: '30–40', 3: '55–70', 4: '80–95' }, brawl: { 2: '50–65', 3: '90–105', 4: '125–150' }, full: { 2: '70–90', 3: '125–150', 4: '175–205' } };
 
@@ -204,7 +207,7 @@ function load() {
 }
 const nameOf = p => G.game.names[p];
 function snapshot() {
-  return { cards: S.cards, round: S.round, bids: S.r.bids.slice(), won: S.r.won.slice(), scores: S.scores.slice(), hand: S.r.hands[ME].slice(), trick: S.r.trick.slice(), turn: S.r.turn, phase: S.phase };
+  return { cards: S.cards, round: S.round, bids: S.r.bids.slice(), won: S.r.won.slice(), scores: S.scores.slice(), hand: S.r.hands[ME].slice(), trick: S.r.trick.slice(), turn: S.r.turn, phase: S.phase, done: S.tricks.length };
 }
 function apply(a) {
   const done = R.step(S, a);
@@ -295,12 +298,14 @@ async function table(mine, delay) {
     await pause(550);
     if (!alive()) return;
     const w = done.winner;
-    hold.won[w]++;
-    hold.turn = w;
+    if (w >= 0) hold.won[w]++;
+    hold.turn = done.next;
     hold.winCard = true;
     lastTrick = done;
-    say = `${w === ME ? 'You take' : nameOf(w) + ' takes'} it${done.bonus ? ` · bonus ${done.bonus}` : ''}`;
-    w === ME ? sfx.chime(5) : sfx.capture();
+    const leads = `${done.next === ME ? 'You lead' : nameOf(done.next) + ' leads'} next`;
+    say = w < 0 ? (done.beast === 'kraken' ? `The Kraken sinks it! ${leads}` : `The Whale sinks it: no numbers. ${leads}`)
+      : `${done.beast ? 'Whale! High number wins. ' : ''}${w === ME ? 'You take' : nameOf(w) + ' takes'} it${done.bonus ? ` · bonus ${done.bonus}` : ''}${done.allies.length ? ` · loot shared with ${done.allies.map(([p]) => (p === ME ? 'you' : nameOf(p))).join(' & ')}` : ''}`;
+    w < 0 ? sfx.thud() : w === ME ? sfx.chime(5) : sfx.capture();
     renderGame();
     await pause(1500);
     if (!alive()) return;
@@ -381,8 +386,8 @@ function startGame() {
       bots.push(who ? null : form.level);
     }
     store.set('mosaic:name', names[0]);
-    open({ game: R.newTextGame(names, r[0], r[1], form.plan, bots), me: 0, text: true });
-  } else open({ game: R.newGame(['You', ...CREW.slice(0, form.n - 1)], r[0], r[1], form.plan), level: form.level });
+    open({ game: R.newTextGame(names, r[0], r[1], form.plan, bots, form.sea === 'on'), me: 0, text: true });
+  } else open({ game: R.newGame(['You', ...CREW.slice(0, form.n - 1)], r[0], r[1], form.plan, form.sea === 'on'), level: form.level });
   sfx.whoosh();
 }
 // Shows a game, replaying whatever happened after the first `from` moves.
@@ -472,6 +477,7 @@ function renderHome() {
       <div class="kicker" style="margin-top:14px">Computer level</div>${seg('level', Object.entries(LEVELS))}
       <div class="kicker" style="margin-top:14px">Length</div>${seg('plan', Object.entries(PLAN_NAME))}
       <div class="muted" style="font-size:13px;margin:8px 0 14px">${byText ? `${PLAN_TEXT[form.plan].split(' · ')[0]} · <span id="count">about ${count} texts in all</span>` : PLAN_TEXT[form.plan]}</div>
+      <div class="kicker">Kraken, White Whale and Loot</div>${seg('sea', [['on', 'In the deck'], ['off', 'Leave out']])}<div style="height:14px"></div>
       <button class="btn ${saved && !byText ? 'ghost' : ''}" id="start">New game</button>${byText ? '<button class="btn ghost" id="paste" style="margin-top:8px">Paste a link</button>' : ''}</div>
     <div class="card how">${byText ? 'When it’s a friend’s turn, send the link to the group text. They tap it, watch what happened and play. Computers and cards with no choice play themselves, so most texts cover several cards. The link carries every hand, so it runs on trust.'
       : `You against ${plural(form.n - 1, 'computer')}. Each one sees only its own cards. The game saves after every card and works offline.`}
@@ -509,7 +515,7 @@ function renderGame() {
   if (S.over && !hold) return renderOver();
   const v = hold || snapshot(), bidding = v.phase === 'bid', mine = !busy && !hold;
   const waitFor = mine && actor() !== ME ? actor() : -1; // a friend's turn: time to send
-  const trickNo = v.won.reduce((a, b) => a + b, 0) + (v.winCard ? 0 : 1);
+  const trickNo = v.done + 1;
   const winAt = v.trick.length ? R.winning(v.trick) : -1;
   const spot = p => {
     const i = v.trick.findIndex(t => t.p === p);
@@ -597,7 +603,7 @@ function showScores() {
     ${S.history.length ? `<table><tr><th></th>${names.map(n => `<th>${esc(n)}</th>`).join('')}</tr>
       ${S.history.map((h, i) => `<tr><td class="muted">${i + 1}</td>${h.points.map((x, p) => `<td><b class="${x < 0 ? 'r' : 'g'}">${signed(x)}</b><br><span class="muted">${h.won[p]}/${h.bids[p]}</span></td>`).join('')}</tr>`).join('')}
       <tr><td></td>${S.scores.map(x => `<td><b>${neg(x)}</b></td>`).join('')}</tr></table>` : '<div class="muted">No rounds finished yet.</div>'}
-    ${lastTrick ? `<div class="kicker" style="margin-top:16px">Last trick · ${esc(nameOf(lastTrick.winner))} won it</div>
+    ${lastTrick ? `<div class="kicker" style="margin-top:16px">Last trick · ${lastTrick.winner < 0 ? 'sunk, nobody won it' : esc(nameOf(lastTrick.winner)) + ' won it'}</div>
       <div style="display:flex;gap:8px;--w:44px">${lastTrick.cards.map(t => `<div style="text-align:center;font-size:12px" class="muted">${cardHtml(t.c)}<div style="margin-top:4px">${esc(nameOf(t.p))}</div></div>`).join('')}</div>` : ''}
     <button class="btn ghost" id="mrules" style="margin-top:16px">How to play</button><button class="btn" data-close style="margin-top:10px">Back to the game</button>`);
   m.querySelector('#mrules').onclick = () => { m.remove(); showRules(); };
@@ -617,6 +623,11 @@ function showRules() {
     ${row(R.FLAG, '<b>Flags</b> (5) lose. If everyone plays one, the first wins.')}
     ${row(R.TURNCOAT, '<b>Turncoat</b>: you choose, Pirate or Flag.')}
     Same kind twice? The first one played wins. If a Flag is led, the next card sets the suit; if a Pirate, Siren or Captain is led, there’s no suit to follow.
+    <div class="kicker" style="margin-top:14px">From the deep</div>
+    ${row(R.KRAKEN, '<b>Kraken</b>: the trick is destroyed and nobody wins it. Whoever would have won leads next.')}
+    ${row(R.WHALE, '<b>White Whale</b>: special cards can’t win and suits don’t count. Highest number takes it. No numbers? The trick is destroyed and the Whale’s player leads.')}
+    ${row(R.LOOT, '<b>Loot</b> (2) loses like a Flag, but you team up with whoever wins it: +20 each if you both make your bids.')}
+    Kraken and Whale in one trick? The second one played counts. If either is led, there’s no suit to follow. You can leave these four cards out when you start a game.
     <div class="kicker" style="margin-top:14px">Scoring</div>
     <b>Bid made:</b> 20 per trick. <b>Missed:</b> −10 for each trick over or under.<br>
     <b>Bid zero:</b> 10 × the cards dealt if you take none, minus the same if you take any.<br>
