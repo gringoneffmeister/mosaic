@@ -103,4 +103,26 @@ eq(view.bids, null);
 eq(view.hand, s.r.hands[0]);
 eq('hands' in view || 'seed' in view, false);
 
+// Text games: every position survives the trip through a link; damaged links are refused.
+for (let k = 0; k < 30; k++) {
+  const np = 3 + (k % 4), names = ['José', 'B', 'Ana María', 'D', 'E', 'F'].slice(0, np), bots = names.map((_, p) => (p < 2 ? null : 'hard'));
+  const g = R.newTextGame(names, k * 104729, k + 4000000000, ['full', 'brawl', 'quick'][k % 3], bots), s = R.initial(g);
+  while (!s.over) {
+    if (g.acts.length % 9 === 0) eq(R.decode(R.encode(g)), g, 'round trip');
+    const p = R.nextActor(s);
+    if (s.phase === 'bid' && s.r.bids.filter(b => b == null).length === 1) eq(p, s.r.turn, 'the leader bids last');
+    const o = s.phase === 'play' && R.legal(s.r.hands[p], s.r.trick), f = R.forced(s);
+    if (o) eq(f, o.length === 1 ? o[0] : null);
+    const a = o ? { p, play: o[Math.floor(rand() * o.length)] } : { p, bid: Math.floor(rand() * (s.cards + 1)) };
+    R.step(s, a); g.acts.push(a);
+  }
+  const code = R.encode(g);
+  eq(R.decode(code), g);
+  eq(/^[\w-]+$/.test(code) && code.length < 600, true, 'short and link-safe');
+  bad(() => R.decode(code.slice(0, -3)));
+  bad(() => R.decode((code[0] === 'A' ? 'B' : 'A') + code.slice(1)));
+}
+bad(() => R.decode('hello'));
+bad(() => R.newTextGame(['a', 'b', 'c'], 1, 1, 'quick', [null, 'easy', 'easy']));
+
 console.log(`engine: ${checks} checks passed`);

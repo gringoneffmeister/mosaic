@@ -49,7 +49,9 @@ h1 { font-size: 34px; margin: 0 0 2px; letter-spacing: -.02em; line-height: 1.15
 .cd b { font-size: calc(var(--w) * .42); line-height: 1.05; font-variant-numeric: tabular-nums; }
 .cd svg { width: calc(var(--w) * .42); height: calc(var(--w) * .42); }
 .cd.trump { background: #1c1c28; color: #fff; box-shadow: inset 0 0 0 1.5px #ffd43b, 0 2px 5px rgba(0,0,0,.35); }
-.cd.sp { color: #fff; } .cd.sp svg { width: 50%; height: auto; } .cd.sp b { font-size: max(9px, calc(var(--w) * .18)); margin-top: 6%; }
+.cd.sp { color: #fff; background-size: cover; background-position: center 20%; justify-content: flex-end; overflow: hidden; }
+.cd.sp b { width: 100%; text-align: center; font-size: max(9px, calc(var(--w) * .17)); line-height: 1.55; background: rgba(12,14,24,.78); }
+.hero { width: 100%; aspect-ratio: 2.4; object-fit: cover; border-radius: 16px; display: block; margin-bottom: 12px; }
 
 /* table */
 .felt { background: radial-gradient(circle at 50% 45%, #23435a, #182a3c); border-radius: 20px; padding: 10px 8px 12px; color: #e6ecf7; }
@@ -86,6 +88,9 @@ h1 { font-size: 34px; margin: 0 0 2px; letter-spacing: -.02em; line-height: 1.15
 .pay { display: flex; justify-content: center; gap: 22px; margin: 10px 0; color: var(--sub); min-height: 21px; }
 .g { color: var(--green); } .r { color: var(--red); }
 
+input, textarea { width: 100%; background: var(--mantle); color: var(--text); border: 1px solid var(--surface2); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 16px; }
+textarea { min-height: 110px; }
+
 /* sheets */
 .modal { position: fixed; inset: 0; background: rgba(17,17,27,.75); display: grid; place-items: end center; z-index: 10; }
 .modal .sheet { background: var(--surface); width: 100%; max-width: 480px; max-height: 90vh; overflow: auto; border-radius: 20px 20px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
@@ -113,7 +118,8 @@ th, td { padding: 5px 2px; text-align: center; border-bottom: 1px solid var(--su
 'use strict';
 const R = window.Reckoning, Bot = window.ReckoningBot, sfx = window.Sfx;
 const app = document.getElementById('app'), fx = document.getElementById('fx');
-const ME = 0, KEY = 'mosaic:reckoning', STATS = 'mosaic:reckoning:stats', PREF = 'mosaic:reckoning:setup';
+let ME = 0; // this phone's seat
+const KEY = 'mosaic:reckoning', TKEY = 'mosaic:reckoning:g:', STATS = 'mosaic:reckoning:stats', PREF = 'mosaic:reckoning:setup';
 const CREW = ['Ana', 'Beto', 'Cruz', 'Dora', 'Eli'];
 const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const PLAN_NAME = { full: 'Full', brawl: 'Big hands', quick: 'Quick' };
@@ -123,6 +129,7 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} },
+  keys() { try { return Object.keys(localStorage); } catch { return []; } },
 };
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const signed = x => (x < 0 ? '−' + -x : '+' + x);
@@ -137,11 +144,11 @@ const SUITS = [
   { name: 'Storms', ink: '#ffd43b', art: '<path d="M13 2L5 14h6l-1 8 9-13h-6z" fill="currentColor"/>' },
 ];
 const FACES = {
-  pirate: { name: 'Pirate', bg: '#c93a52', art: '<path d="M5 19L19 5l-4 .5M19 5l-.5 4M19 19L5 5l4 .5M5 5l.5 4M3 17l4 4M21 17l-4 4"/>' },
-  turncoat: { name: 'Turncoat', bg: '#8450c9', art: '<path d="M4 9h15l-4-4M20 15H5l4 4"/>' },
-  captain: { name: 'Captain', bg: '#c2600f', art: '<path d="M3 18h18L19 8l-4 4-3-7-3 7-4-4z"/>' },
-  siren: { name: 'Siren', bg: '#12857f', art: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.500" cy="16" r="2.5"/>' },
-  flag: { name: 'Flag', bg: '#70768e', art: '<path d="M6 21V4h12l-3 4 3 4H6"/>' },
+  pirate: { name: 'Pirate', bg: '#c93a52', img: 'art/pirate.jpg' },
+  turncoat: { name: 'Turncoat', bg: '#8450c9', img: 'art/turncoat.jpg' },
+  captain: { name: 'Captain', bg: '#c2600f', img: 'art/captain.jpg' },
+  siren: { name: 'Siren', bg: '#12857f', img: 'art/siren.jpg' },
+  flag: { name: 'Flag', bg: '#70768e', img: 'art/flag.jpg' },
 };
 const svg = (art, ink) => `<svg viewBox="0 0 24 24" fill="none" stroke="${ink}" color="${ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${art}</svg>`;
 const face = c => FACES[R.cardOf(c) === R.TURNCOAT ? 'turncoat' : R.kind(c)];
@@ -156,7 +163,7 @@ function cardHtml(c, cls = '', attrs = '', tag = 'div') {
     return `<${tag} class="cd ${t ? 'trump' : ''} ${cls}" ${t ? '' : `style="color:${q.ink}"`} ${attrs} aria-label="${cardName(c)}"><b>${R.value(c)}</b>${svg(q.art, q.ink)}</${tag}>`;
   }
   const f = face(c);
-  return `<${tag} class="cd sp ${cls}" style="background:${f.bg}" ${attrs} aria-label="${cardName(c)}">${svg(f.art, '#fff')}<b>${c === R.TURNCOAT_FLAG ? 'as Flag' : f.name}</b></${tag}>`;
+  return `<${tag} class="cd sp ${cls}" style="background-color:${f.bg};background-image:url(${f.img})" ${attrs} aria-label="${cardName(c)}"><b>${c === R.TURNCOAT_FLAG ? 'as Flag' : f.name}</b></${tag}>`;
 }
 
 // ---- state ----
@@ -167,9 +174,24 @@ let run = 0;           // bumping it stops whatever the table was doing
 let busy = false;      // true while computers play or a trick is being shown
 let hurry = null;      // resolves the current pause early (tap the table)
 let sel = null, bidPick = null, say = '', lastTrick = null;
-let form = Object.assign({ n: 4, level: 'medium', plan: 'full' }, store.get(PREF));
+let queue = [];        // moves from a link that this phone hasn't shown yet
+let form = Object.assign({ n: 4, level: 'medium', plan: 'full', opp: 'computer', friends: ['', '', '', '', ''], name: store.get('mosaic:name') || '' }, store.get(PREF));
+// Texts in a whole game (people → texts): simulated games at the low end, browser test games at the high end.
+const TEXTS = { quick: { 2: '30–40', 3: '55–70', 4: '80–95' }, brawl: { 2: '50–65', 3: '90–105', 4: '125–150' }, full: { 2: '70–90', 3: '125–150', 4: '175–205' } };
 
-const save = () => store.set(KEY, G);
+// G.text marks a game played by link; `seen` is how many moves this phone has shown.
+const isText = () => !!(G && G.text);
+const botLevel = p => (isText() ? G.game.bots[p] : p ? G.level : null);
+function save() {
+  if (isText()) store.set(TKEY + G.game.id, { code: R.encode(G.game), me: G.me, seen: G.game.acts.length - queue.length, updated: Date.now() });
+  else store.set(KEY, G);
+}
+function loadText(id) {
+  const x = store.get(TKEY + id);
+  if (!x) return null;
+  try { return { game: R.decode(x.code), me: x.me, seen: x.seen, updated: x.updated, text: true }; } catch { return null; }
+}
+const listText = () => store.keys().filter(k => k.startsWith(TKEY)).map(k => loadText(k.slice(TKEY.length))).filter(Boolean).sort((a, b) => b.updated - a.updated);
 function load() {
   const x = store.get(KEY);
   if (!x) return null;
@@ -181,7 +203,7 @@ function snapshot() {
 }
 function apply(a) {
   const done = R.step(S, a);
-  G.game.acts.push(a);
+  if (queue.length) queue.shift(); else G.game.acts.push(a); // moves from a link are already in the game
   save();
   return done;
 }
@@ -211,40 +233,56 @@ function modal(html, onClose) {
 
 // ---- play ----
 function submitBid() {
-  if (busy || S.phase !== 'bid' || bidPick == null) return;
+  if (busy || S.phase !== 'bid' || bidPick == null || S.r.bids[ME] != null) return;
   const mine = bidPick;
   bidPick = null; say = ''; lastTrick = null;
-  apply({ p: ME, bid: mine });
-  botBids();
   sfx.arp(2); sfx.buzz(12);
-  const total = S.r.bids.reduce((a, b) => a + b), diff = total - S.cards;
-  say = diff > 0 ? `${total} bid for ${plural(S.cards, 'trick')}: a fight` : diff < 0 ? `${total} bid for ${plural(S.cards, 'trick')}: some going spare` : `${total} bid for ${plural(S.cards, 'trick')}: dead even`;
-  table(1500);
+  table({ p: ME, bid: mine });
 }
-// Each computer's view hides every bid until all are in.
-function botBids() {
-  for (let p = 1; p < S.n; p++) if (S.phase === 'bid' && S.r.bids[p] == null) apply({ p, bid: Bot.bid(R.viewOf(S, p), G.level) });
-}
-
 function playCard(code) {
   if (busy || S.phase !== 'play' || S.r.turn !== ME) return;
   sel = null;
-  table(0, code);
+  table({ p: ME, play: code });
 }
 
-// Runs the table until it's the player's turn: my card (if any), then the computers.
-async function table(delay, mine) {
-  const me = ++run, alive = () => run === me;
+// Who acts now. Against computers you bid first; by text the round's leader bids last.
+const actor = () => (S.over ? -1 : S.phase === 'bid' && !isText() ? S.r.bids.findIndex(b => b == null) : R.nextActor(S));
+
+// The next move that needs no tap: from the link, a computer's, or (by text) a card with no choice.
+function autoMove() {
+  if (queue.length) return queue[0];
+  const p = actor();
+  if (p < 0) return null;
+  const level = botLevel(p);
+  if (level) { const v = R.viewOf(S, p); return S.phase === 'bid' ? { p, bid: Bot.bid(v, level) } : { p, play: Bot.play(v, level) }; }
+  const f = isText() ? R.forced(S) : null;
+  return f == null ? null : { p, play: f };
+}
+
+// Runs the table until a person has to choose: my move first (if any), then everything automatic.
+async function table(mine, delay) {
+  const id = ++run, alive = () => run === id;
   busy = true;
   renderGame();
   if (delay) await pause(delay);
-  while (alive() && S.phase === 'play' && (mine != null || S.r.turn !== ME)) {
-    const p = S.r.turn, code = mine != null ? mine : Bot.play(R.viewOf(S, p), G.level);
-    mine = null; say = '';
-    const before = snapshot(), rounds = S.history.length, done = apply({ p, play: code });
+  while (alive()) {
+    const a = mine || autoMove();
+    mine = null;
+    if (!a) break;
+    if (a.bid != null) {
+      apply(a);
+      if (S.phase !== 'play') continue;
+      const total = S.r.bids.reduce((x, y) => x + y), of = `${total} bid for ${plural(S.cards, 'trick')}`;
+      say = total > S.cards ? `${of}: a fight` : total < S.cards ? `${of}: some going spare` : `${of}: dead even`;
+      renderGame();
+      await pause(1500);
+      continue;
+    }
+    say = '';
+    const p = a.p, before = snapshot(), rounds = S.history.length, done = apply(a);
     if (done) {
       before.trick = done.cards;
-      before.hand = before.hand.filter(c => p !== ME || c !== R.cardOf(code));
+      before.hand = before.hand.filter(c => p !== ME || c !== R.cardOf(a.play));
       hold = before;
     }
     drop(p);
@@ -261,7 +299,12 @@ async function table(delay, mine) {
     renderGame();
     await pause(1500);
     if (!alive()) return;
-    if (S.history.length > rounds) { roundOver(me); return; }
+    if (S.history.length > rounds) {
+      await roundOver();
+      if (!alive()) return;
+      lastTrick = null;
+      if (S.over && !isText()) { G = S = null; renderHome(); return; }
+    }
     hold = null; say = '';
     renderGame();
     if (S.r.turn !== ME) await pause(300);
@@ -283,7 +326,8 @@ function linesHtml(rows) {
     ${x.pt == null ? '' : `<span class="pt ${x.pt < 0 ? 'r' : 'g'}">${signed(x.pt)}</span>`}<span class="tot">${neg(x.tot)}</span></div>`).join('');
 }
 
-function roundOver(me) {
+// The score sheet; resolves when it's closed.
+function roundOver() {
   const h = S.history[S.history.length - 1], over = S.over, made = h.bids[ME] === h.won[ME];
   const off = Math.abs(h.bids[ME] - h.won[ME]);
   const rows = h.points.map((pt, p) => ({ p, pt, tot: S.scores[p], note: `bid ${h.bids[p]} · won ${h.won[p]}${h.bonus[p] && h.bids[p] === h.won[p] ? ` · bonus ${h.bonus[p]}` : ''}` })).sort((a, b) => b.tot - a.tot);
@@ -291,20 +335,18 @@ function roundOver(me) {
   if (over) {
     const w = R.winners(S), won = w.includes(ME);
     title = w.length > 1 ? `Tie: ${w.map(nameOf).map(esc).join(' & ')}` : won ? 'You win the game!' : `${esc(nameOf(w[0]))} wins the game`;
-    const st = store.get(STATS) || { games: 0, wins: 0, best: null };
-    st.games++; if (won) st.wins++;
-    if (G.game.plan === 'full') st.best = st.best == null ? S.scores[ME] : Math.max(st.best, S.scores[ME]);
-    store.set(STATS, st);
-    store.del(KEY);
+    if (!isText()) {
+      const st = store.get(STATS) || { games: 0, wins: 0, best: null };
+      st.games++; if (won) st.wins++;
+      if (G.game.plan === 'full') st.best = st.best == null ? S.scores[ME] : Math.max(st.best, S.scores[ME]);
+      store.set(STATS, st);
+      store.del(KEY);
+    }
     if (won) { sfx.fanfare(); confetti(); } else sfx.sad();
   } else if (made) sfx.arp(4); else sfx.thud();
   sfx.buzz(made ? 30 : 12);
-  modal(`<div class="kicker" style="text-align:center">Round ${S.history.length} of ${S.plan.length}</div><div class="big ${over ? (R.winners(S).includes(ME) ? 'g' : '') : made ? 'g' : 'r'}">${title}</div>${linesHtml(rows)}
-    <button class="btn" data-close style="margin-top:8px">${over ? 'Done' : `Deal ${plural(S.cards, 'card')}`}</button>`, () => {
-    if (run !== me) return;
-    hold = null; busy = false; say = ''; lastTrick = null;
-    if (over) { G = S = null; renderHome(); } else renderGame();
-  });
+  return new Promise(res => modal(`<div class="kicker" style="text-align:center">Round ${S.history.length} of ${S.plan.length}</div><div class="big ${over ? (R.winners(S).includes(ME) ? 'g' : '') : made ? 'g' : 'r'}">${title}</div>${linesHtml(rows)}
+    <button class="btn" data-close style="margin-top:8px">${over ? 'Done' : `Deal ${plural(S.cards, 'card')}`}</button>`, res));
 }
 
 function confetti() {
@@ -326,46 +368,142 @@ function startGame() {
   const r = new Uint32Array(2);
   crypto.getRandomValues(r);
   store.set(PREF, form);
-  G = { game: R.newGame(['You', ...CREW.slice(0, form.n - 1)], r[0], r[1], form.plan), level: form.level };
-  save();
-  open(R.replay(G.game));
+  if (form.opp === 'text') {
+    const spare = CREW.slice(), names = [form.name.trim()], bots = [null];
+    for (let i = 0; i < form.n - 1; i++) {
+      const who = form.friends[i].trim();
+      names.push(who || spare.find(c => !form.friends.some(f => f.trim() === c) && !names.includes(c) && names[0] !== c));
+      bots.push(who ? null : form.level);
+    }
+    store.set('mosaic:name', names[0]);
+    open({ game: R.newTextGame(names, r[0], r[1], form.plan, bots), me: 0, text: true });
+  } else open({ game: R.newGame(['You', ...CREW.slice(0, form.n - 1)], r[0], r[1], form.plan), level: form.level });
   sfx.whoosh();
 }
-function open(s) {
-  S = s; run++; hold = null; sel = bidPick = lastTrick = null; say = ''; busy = false;
-  if (S.phase === 'bid' && S.r.bids[ME] != null) botBids(); // closed mid-bid
-  if (S.phase === 'play' && S.r.turn !== ME) table(500); else renderGame();
+// Shows a game, replaying whatever happened after the first `from` moves.
+function open(g, from = g.game.acts.length) {
+  run++; hold = null; sel = bidPick = lastTrick = null; say = '';
+  G = g; ME = g.me ?? 0;
+  S = R.replay({ ...g.game, acts: g.game.acts.slice(0, from) });
+  queue = g.game.acts.slice(from);
+  save();
+  table(null, queue.length ? 700 : 300);
 }
 function leave() { run++; hold = null; busy = false; if (hurry) hurry(); renderHome(); }
 
+// ---- links ----
+const linkFor = g => location.origin + location.pathname + '#d=' + R.encode(g);
+function shareText() {
+  const s = R.replay(G.game);
+  if (s.over) return `Dead Reckoning · Game over: ${R.winners(s).map(nameOf).join(' & ')} won with ${neg(Math.max(...s.scores))}.`;
+  return `Dead Reckoning · ${nameOf(R.nextActor(s))}, your turn to ${s.phase === 'bid' ? 'bid' : 'play'} (round ${s.round + 1}).`;
+}
+function share() {
+  const msg = shareText() + '\n' + linkFor(G.game);
+  const copy = () => {
+    const show = () => modal(`<div class="kicker">Copy this into the group text</div><textarea readonly>${esc(msg)}</textarea><button class="btn" data-close style="margin-top:12px">Done</button>`).querySelector('textarea').select();
+    if (navigator.clipboard) navigator.clipboard.writeText(msg).then(() => toast('Link copied: paste it in the group text'), show); else show();
+  };
+  if (navigator.share) navigator.share({ text: msg }).catch(e => { if (e.name !== 'AbortError') copy(); }); else copy();
+}
+const codeIn = text => { const m = text.match(/[#&?]d=([A-Za-z0-9_-]+)/); return m ? m[1] : null; };
+function ingest(code) {
+  let game;
+  try { game = R.decode(code); } catch (e) { toast(e.message.startsWith('That link') ? e.message : 'That link is damaged'); return false; }
+  document.querySelectorAll('.modal').forEach(m => m.remove());
+  const had = loadText(game.id);
+  if (had && had.game.acts.length >= game.acts.length) {
+    if (had.game.acts.length > game.acts.length) toast('That’s an older link: this phone already has a later move');
+    open(had, had.seen);
+    return true;
+  }
+  const start = me => {
+    let from = had ? had.seen : 0;
+    if (!had) game.acts.forEach((a, i) => { if (a.p === me) from = i + 1; }); // new phone: catch up from my last move
+    open({ game, me, text: true }, from);
+  };
+  if (had) { start(had.me); return true; }
+  run++; busy = false;
+  renderHome();
+  const m = modal(`<div class="kicker">Who are you?</div>${game.names.map((n, i) => (game.bots[i] ? '' : `<button class="btn ghost" data-i="${i}" style="margin-bottom:8px">${esc(n)}</button>`)).join('')}
+    <div class="how">Pick your own name: it shows that player’s cards.</div>`);
+  m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { m.remove(); store.set('mosaic:name', game.names[+b.dataset.i]); sfx.unlock(); start(+b.dataset.i); });
+  return true;
+}
+function askPaste() {
+  const m = modal(`<div class="kicker">Paste a link</div><textarea placeholder="Paste the whole message"></textarea><button class="btn" id="pgo" style="margin-top:12px">Open</button>`);
+  m.querySelector('#pgo').onclick = () => { const c = codeIn(m.querySelector('textarea').value); if (!c) toast('No Dead Reckoning link in that text'); else ingest(c); };
+}
+function fromHash() {
+  const c = codeIn(location.hash);
+  if (!c) return false;
+  history.replaceState(null, '', location.pathname); // so a reload doesn't open the link again
+  return ingest(c);
+}
+
 function renderHome() {
-  const saved = load(), st = store.get(STATS);
+  G = S = null; queue = [];
+  const saved = load(), st = store.get(STATS), texts = listText(), byText = form.opp === 'text';
+  const people = 1 + form.friends.slice(0, form.n - 1).filter(x => x.trim()).length, count = TEXTS[form.plan][Math.max(2, Math.min(4, people))];
   const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-k="${k}" data-v="${v}" class="${form[k] === v ? 'on' : ''}" aria-pressed="${form[k] === v}">${l}</button>`).join('')}</div>`;
   app.innerHTML = `
     <div class="topbar"><a class="link" href="../">‹ All games</a><span></span><span><button id="theme" aria-label="Colors" style="font-size:20px">🎨</button></span></div>
+    <img class="hero" src="art/hero.jpg" alt="">
     <h1>Dead Reckoning</h1>
     <div class="muted" style="margin-bottom:16px">Call exactly how many tricks you’ll win, then make it happen.</div>
     ${saved ? `<div class="card"><div style="font-weight:650">Round ${saved.S.round + 1} of ${saved.S.plan.length} · you have ${neg(saved.S.scores[ME])}</div>
       <div class="muted" style="font-size:13px;margin-bottom:10px">Against ${saved.G.game.names.slice(1).join(', ')} · ${LEVELS[saved.G.level]}</div>
       <button class="btn" id="resume">Continue</button></div>` : ''}
-    <div class="card"><div class="kicker">Players</div>${seg('n', [3, 4, 5, 6].map(n => [n, n]))}
+    ${texts.map(x => {
+      const s = R.replay(x.game), p = R.nextActor(s);
+      return `<div class="card" style="display:flex;gap:10px;align-items:center"><button data-open="${x.game.id}" style="flex:1;min-width:0;text-align:left"><b>${x.game.names.map(esc).join(' · ')}</b><br>
+        <span class="muted" style="font-size:13px">${s.over ? `Finished · ${esc(R.winners(s).map(i => x.game.names[i]).join(' & '))} won` : `Round ${s.round + 1} of ${s.plan.length} · ${p === x.me ? '<b class="link">your turn</b>' : `waiting for ${esc(x.game.names[p])}`}`}</span></button>
+        <button class="muted" data-del="${x.game.id}" aria-label="Remove" style="padding:8px">✕</button></div>`;
+    }).join('')}
+    <div class="card"><div class="kicker">Play</div>${seg('opp', [['computer', 'Computers'], ['text', 'Friends by text']])}
+      <div class="kicker" style="margin-top:14px">Players</div>${seg('n', [3, 4, 5, 6].map(n => [n, n]))}
+      ${byText ? `<div class="kicker" style="margin-top:14px">Names</div><div style="display:grid;gap:7px"><input data-me maxlength="16" placeholder="You" value="${esc(form.name)}">
+        ${Array.from({ length: form.n - 1 }, (_, i) => `<input data-friend="${i}" maxlength="16" placeholder="Friend, or leave blank for a computer" value="${esc(form.friends[i])}">`).join('')}</div>` : ''}
       <div class="kicker" style="margin-top:14px">Computer level</div>${seg('level', Object.entries(LEVELS))}
       <div class="kicker" style="margin-top:14px">Length</div>${seg('plan', Object.entries(PLAN_NAME))}
-      <div class="muted" style="font-size:13px;margin:8px 0 14px">${PLAN_TEXT[form.plan]}</div>
-      <button class="btn ${saved ? 'ghost' : ''}" id="start">New game</button></div>
-    <div class="card how">You against ${plural(form.n - 1, 'computer')}. Each one sees only its own cards. The game saves after every card and works offline.
+      <div class="muted" style="font-size:13px;margin:8px 0 14px">${byText ? `${PLAN_TEXT[form.plan].split(' · ')[0]} · <span id="count">about ${count} texts in all</span>` : PLAN_TEXT[form.plan]}</div>
+      <button class="btn ${saved && !byText ? 'ghost' : ''}" id="start">New game</button>${byText ? '<button class="btn ghost" id="paste" style="margin-top:8px">Paste a link</button>' : ''}</div>
+    <div class="card how">${byText ? 'When it’s a friend’s turn, send the link to the group text. They tap it, watch what happened and play. Computers and cards with no choice play themselves, so most texts cover several cards. The link carries every hand, so it runs on trust.'
+      : `You against ${plural(form.n - 1, 'computer')}. Each one sees only its own cards. The game saves after every card and works offline.`}
       ${st ? `<br><b>${st.wins}</b> won of <b>${st.games}</b> played${st.best != null ? ` · best full game <b>${neg(st.best)}</b>` : ''}` : ''}
       <button class="link" style="display:block;margin-top:8px" id="rules">How to play ›</button></div>`;
-  app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { form[b.dataset.k] = b.dataset.k === 'n' ? +b.dataset.v : b.dataset.v; renderHome(); });
+  app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { 
+    form[b.dataset.k] = b.dataset.k === 'n' ? +b.dataset.v : b.dataset.v;
+    if (b.dataset.k === 'opp') form.plan = form.opp === 'text' ? 'quick' : 'full'; // fewer texts
+    renderHome();
+  });
+  app.querySelectorAll('[data-friend], [data-me]').forEach(i => {
+    i.oninput = () => { if (i.dataset.friend) form.friends[+i.dataset.friend] = i.value; else form.name = i.value; };
+    i.onchange = () => { const c = 1 + form.friends.slice(0, form.n - 1).filter(x => x.trim()).length; app.querySelector('#count').textContent = `about ${TEXTS[form.plan][Math.max(2, Math.min(4, c))]} texts in all${c > 4 ? ', or more' : ''}`; };
+  });
+  app.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const x = loadText(b.dataset.open); open(x, x.seen); });
+  app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Remove this game from this phone?')) { store.del(TKEY + b.dataset.del); renderHome(); } });
+  if (byText) app.querySelector('#paste').onclick = askPaste;
   app.querySelector('#theme').onclick = Theme.open;
   app.querySelector('#rules').onclick = showRules;
-  app.querySelector('#start').onclick = () => { if (!saved || confirm('Start over? The unfinished game will be lost.')) startGame(); };
-  if (saved) app.querySelector('#resume').onclick = () => { G = saved.G; open(saved.S); };
+  app.querySelector('#start').onclick = () => {
+    if (byText) {
+      const all = [form.name, ...form.friends.slice(0, form.n - 1)].map(x => x.trim()).filter(Boolean);
+      if (!form.name.trim()) return toast('Put your name in first');
+      if (all.length < 2) return toast('Name at least one friend');
+      if (new Set(all.map(x => x.toLowerCase())).size < all.length) return toast('Two players have the same name');
+      return startGame();
+    }
+    if (!saved || confirm('Start over? The unfinished game will be lost.')) startGame();
+  };
+  if (saved) app.querySelector('#resume').onclick = () => open(saved.G);
 }
 
 function renderGame() {
   if (!S) return;
+  if (S.over && !hold) return renderOver();
   const v = hold || snapshot(), bidding = v.phase === 'bid', mine = !busy && !hold;
+  const waitFor = mine && actor() !== ME ? actor() : -1; // a friend's turn: time to send
   const trickNo = v.won.reduce((a, b) => a + b, 0) + (v.winCard ? 0 : 1);
   const winAt = v.trick.length ? R.winning(v.trick) : -1;
   const spot = p => {
@@ -374,20 +512,24 @@ function renderGame() {
     return `<div class="spot ${p === ME ? 'mine' : ''}" data-spot="${p}">${cardHtml(v.trick[i].c, i === winAt ? 'win' : '')}${i === 0 ? '<span class="led">LED</span>' : ''}</div>`;
   };
   const seat = p => `<div class="seat ${!bidding && v.turn === p ? 'on' : ''}"><div class="nm">${esc(nameOf(p))}</div>
-    <div class="wb">${bidding ? '–' : `${v.won[p]}<i>/${v.bids[p]}</i>`}</div><div class="sc">${neg(v.scores[p])}</div></div>`;
-  const opps = Array.from({ length: S.n - 1 }, (_, i) => i + 1);
+    <div class="wb">${bidding ? (S.r.bids[p] != null && isText() ? '✓' : '–') : `${v.won[p]}<i>/${v.bids[p]}</i>`}</div><div class="sc">${neg(v.scores[p])}</div></div>`;
+  const opps = Array.from({ length: S.n - 1 }, (_, i) => (ME + i + 1) % S.n);
   const legal = !bidding && mine && S.r.turn === ME ? R.legal(S.r.hands[ME], S.r.trick) : null;
   if (sel != null && !(legal && legal.includes(sel))) sel = null;
 
   let mid, foot;
-  if (bidding) {
+  const send = `<div class="acts"><button class="btn" id="send">Send to ${waitFor < 0 ? '' : esc(nameOf(waitFor))}</button></div>`;
+  if (bidding && (waitFor >= 0 || S.r.bids[ME] != null)) {
+    mid = `<div class="ask">${S.r.bids[ME] == null ? `${esc(nameOf(waitFor < 0 ? v.turn : waitFor))} bids first` : `You bid ${S.r.bids[ME]}`}</div>`;
+    foot = waitFor >= 0 ? send : '<div class="acts"><button class="btn ghost" disabled>Waiting…</button></div>';
+  } else if (bidding) {
     const c = v.cards, b = bidPick;
     mid = `<div class="ask">How many tricks will you win?</div>
       <div class="nums">${Array.from({ length: c + 1 }, (_, i) => `<button data-bid="${i}" class="${b === i ? 'on' : ''}" aria-pressed="${b === i}">${i}</button>`).join('')}</div>
       <div class="pay">${b == null ? `${v.turn === ME ? 'You lead' : esc(nameOf(v.turn)) + ' leads'} the first trick`
         : b === 0 ? `<span>Take none <b class="g">+${10 * c}</b></span><span>Take any <b class="r">−${10 * c}</b></span>`
         : `<span>Exactly ${b} <b class="g">+${20 * b}</b></span><span>Each one off <b class="r">−10</b></span>`}</div>`;
-    foot = `<div class="acts"><button class="btn" id="bid" ${b == null ? 'disabled' : ''}>${b == null ? 'Pick a bid' : `Bid ${b}`}</button></div>`;
+    foot = `<div class="acts"><button class="btn" id="bid" ${b == null || !mine ? 'disabled' : ''}>${b == null ? 'Pick a bid' : `Bid ${b}`}</button></div>`;
   } else {
     const w = v.won[ME], need = v.bids[ME] - w;
     mid = `<div class="need"><span>You <b>${w}</b> of <b>${v.bids[ME]}</b> · ${need > 0 ? `need ${need} more` : need === 0 ? '<span class="ok">on target, take no more</span>' : `<span class="bad">${-need} over</span>`}</span>
@@ -395,7 +537,7 @@ function renderGame() {
     const lead = R.leadSuit(v.trick);
     const hint = !legal ? '' : legal.length < R.legal(S.r.hands[ME], []).length ? `Follow ${SUITS[lead].name}, or play a special` : v.trick.length ? 'Play any card' : 'You lead: play any card';
     foot = `<div class="hint">${hint}</div>`;
-    const btns = !legal ? '<button class="btn ghost" disabled>' + (hold ? 'Tap the table to go on' : 'Waiting…') + '</button>'
+    const btns = waitFor >= 0 ? `<button class="btn" id="send">Send to ${esc(nameOf(waitFor))}</button>` : !legal ? '<button class="btn ghost" disabled>' + (hold ? 'Tap the table to go on' : 'Waiting…') + '</button>'
       : sel == null ? '<button class="btn" disabled>Pick a card</button>'
       : sel === R.TURNCOAT ? `<button class="btn" data-play="${R.TURNCOAT}">As a Pirate</button><button class="btn ghost" data-play="${R.TURNCOAT_FLAG}">As a Flag</button>`
       : `<button class="btn" data-play="${sel}">Play ${cardName(sel)}</button>`;
@@ -417,6 +559,8 @@ function renderGame() {
   app.querySelector('#mute').onclick = () => { sfx.toggle(); renderGame(); };
   app.querySelector('#felt').onclick = () => { if (hurry) hurry(); };
   app.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { bidPick = +b.dataset.bid; sfx.tock(0, 1.2, 0.5); renderGame(); });
+  const sendB = app.querySelector('#send');
+  if (sendB) sendB.onclick = share;
   const bid = app.querySelector('#bid');
   if (bid) bid.onclick = submitBid;
   app.querySelectorAll('[data-play]').forEach(b => b.onclick = () => playCard(+b.dataset.play));
@@ -428,6 +572,18 @@ function renderGame() {
     sel = c; sfx.tock(0, 1.3, 0.4);
     renderGame();
   });
+}
+
+// A finished text game stays on the phone so the last link can be sent.
+function renderOver() {
+  const w = R.winners(S);
+  app.innerHTML = `<div class="topbar"><span><button class="link" id="back">‹ Leave</button></span><span class="muted">Game over</span><span><button class="link" id="menu">•••</button></span></div>
+    <div class="big" style="margin-top:16px">${w.includes(ME) && w.length === 1 ? 'You win!' : w.map(nameOf).map(esc).join(' & ') + ' won'}</div>
+    ${linesHtml(S.scores.map((tot, p) => ({ p, tot, note: `${S.history.filter(h => h.bids[p] === h.won[p]).length} of ${S.plan.length} bids made` })).sort((a, b) => b.tot - a.tot))}
+    <button class="btn" id="send" style="margin-top:10px">Send the final score</button>`;
+  app.querySelector('#back').onclick = leave;
+  app.querySelector('#menu').onclick = showScores;
+  app.querySelector('#send').onclick = share;
 }
 
 function showScores() {
@@ -463,7 +619,10 @@ function showRules() {
     <button class="btn" data-close style="margin-top:14px">Got it</button>`);
 }
 
-renderHome();
+// Fetch the art up front so a card never appears blank on the table.
+Object.values(FACES).forEach(f => { new Image().src = f.img; });
+if (!fromHash()) renderHome();
+addEventListener('hashchange', fromHash);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
 </script>
 </body>

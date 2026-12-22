@@ -177,6 +177,61 @@
     return next;
   }
 
+  // ---- games by text link ----
+  // bots: one entry per seat, null for a person or a level name. Order of play is fixed, so a link only
+  // needs the bids and cards, one byte each. Whoever leads bids last: one text covers the bid and the lead.
+  const LEVELS = ['easy', 'medium', 'hard'], PLAN_IDS = ['full', 'brawl', 'quick'], VERSION = 0xD1;
+  function newTextGame(names, seed, id, plan, bots) {
+    if (bots.length !== names.length || bots.filter(b => b == null).length < 2) throw new Error('A text game needs at least 2 people');
+    return { ...newGame(names, seed, id, plan), bots: bots.slice() };
+  }
+  function nextActor(s) {
+    if (s.over) return -1;
+    if (s.phase === 'play') return s.r.turn;
+    for (let i = 1; i <= s.n; i++) { const p = (s.r.turn + i) % s.n; if (s.r.bids[p] == null) return p; }
+  }
+  // The card a player has no choice about, or null.
+  function forced(s) {
+    if (s.phase !== 'play') return null;
+    const opts = legal(s.r.hands[s.r.turn], s.r.trick);
+    return opts.length === 1 ? opts[0] : null;
+  }
+  function checksum(bytes) {
+    let h = 0x811C9DC5;
+    for (const b of bytes) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+    return h & 0xFFFF;
+  }
+  const u32 = x => [x >>> 24, (x >>> 16) & 255, (x >>> 8) & 255, x & 255];
+  function encode(g) {
+    const b = [VERSION, ...u32(g.id), ...u32(g.seed), PLAN_IDS.indexOf(g.plan), g.names.length];
+    g.names.forEach((n, p) => { const t = [...new TextEncoder().encode(n)]; b.push(LEVELS.indexOf(g.bots[p]) + 1, t.length, ...t); });
+    g.acts.forEach(a => b.push(a.bid != null ? a.bid : a.play));
+    const c = checksum(b);
+    b.push(c >> 8, c & 255);
+    return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function decode(code) {
+    let b;
+    try { b = [...atob(code.replace(/-/g, '+').replace(/_/g, '/'))].map(c => c.charCodeAt(0)); } catch { throw new Error('That link is damaged'); }
+    const sum = b.length > 13 ? b.pop() + b.pop() * 256 : -1;
+    if (b[0] !== VERSION || sum !== checksum(b)) throw new Error('That link is damaged or cut off');
+    const num = i => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+    let i = 11;
+    const names = [], bots = [];
+    for (let p = 0; p < b[10]; p++) {
+      bots.push(b[i] ? LEVELS[b[i] - 1] || 'medium' : null);
+      names.push(new TextDecoder().decode(new Uint8Array(b.slice(i + 2, i + 2 + b[i + 1]))));
+      i += 2 + b[i + 1];
+    }
+    const g = newTextGame(names, num(5), num(1), PLAN_IDS[b[9]], bots), s = initial(g);
+    for (; i < b.length; i++) {
+      const p = nextActor(s), a = s.phase === 'bid' ? { p, bid: b[i] } : { p, play: b[i] };
+      step(s, a); // throws on anything illegal
+      g.acts.push(a);
+    }
+    return g;
+  }
+
   // Everything player p is allowed to know. Computer players get this and nothing else.
   function viewOf(s, p) {
     const voids = Array.from({ length: s.n }, () => [false, false, false, false]);
@@ -196,7 +251,8 @@
   const winners = s => s.scores.map((x, i) => (x === Math.max(...s.scores) ? i : -1)).filter(i => i >= 0);
 
   const api = { TRUMP, PIRATE, TURNCOAT, CAPTAIN, SIREN, FLAG, DECK, TURNCOAT_FLAG, PLANS, isNum, suit, value, kind, cardOf,
-    leadSuit, legal, winning, trickBonus, roundScore, playInto, newGame, initial, step, replay, act, viewOf, winners };
+    leadSuit, legal, winning, trickBonus, roundScore, playInto, newGame, initial, step, replay, act, viewOf, winners,
+    newTextGame, nextActor, forced, encode, decode };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Reckoning = api;
 })(typeof self !== 'undefined' ? self : this);
