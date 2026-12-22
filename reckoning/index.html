@@ -72,7 +72,7 @@ h1 { font-size: 34px; margin: 0 0 2px; letter-spacing: -.02em; line-height: 1.15
 .spot.turn { border: 2px dashed #fab387; border-radius: 9px; display: grid; place-items: center; font-size: 12px; color: #fab387; }
 .spot .cd.win { box-shadow: 0 0 0 3px #a6e3a1; }
 .spot .led { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); font-size: 9px; font-weight: 700; background: #0e1626; color: #b9c4d8; border-radius: 6px; padding: 0 5px; }
-.say { text-align: center; font-size: 13px; line-height: 1.3; min-height: 34px; margin-top: 8px; color: #d5deee; }
+.say { text-align: center; font-size: 13px; line-height: 1.3; min-height: 34px; margin-top: 8px; padding: 0 54px; color: #d5deee; }
 .need { background: var(--surface); border-radius: 12px; padding: 8px 13px; margin: 10px 0; display: flex; align-items: center; justify-content: space-between; }
 .need b { font-size: 18px; font-variant-numeric: tabular-nums; } .need .ok { color: var(--green); font-weight: 650; } .need .bad { color: var(--red); font-weight: 650; }
 
@@ -106,6 +106,19 @@ textarea { min-height: 110px; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 th, td { padding: 5px 2px; text-align: center; border-bottom: 1px solid var(--surface2); } th { font-weight: 600; max-width: 60px; overflow: hidden; text-overflow: ellipsis; }
 .rank { display: flex; gap: 10px; align-items: center; margin: 8px 0; --w: 34px; }
+/* quick reference card: parchment in every theme */
+.felt { position: relative; }
+.guide { position: absolute; right: 2px; bottom: 2px; min-width: 52px; min-height: 44px; display: grid; place-items: center; font-size: 12px; font-weight: 650; color: #e6ecf7; }
+.guide span { background: rgba(10,16,28,.6); border: 1px solid #5b6f88; border-radius: 8px; padding: 3px 8px; }
+.modal.ref { place-items: center; padding: 10px; }
+.modal.ref .sheet { background: #fbf6ea; color: #1f2433; max-width: 350px; max-height: 100%; border-radius: 18px; padding: 12px 14px; box-shadow: inset 0 0 0 5px #fbf6ea, inset 0 0 0 6.5px #b98a3c, 0 12px 40px rgba(0,0,0,.5); }
+.ref h2 { font-size: 17px; margin: 0 0 6px; text-align: center; letter-spacing: -.01em; }
+.ref h3 { font-size: 11px; margin: 9px 0 3px; color: #7a5a1e; text-transform: uppercase; letter-spacing: .06em; }
+.ref .rr { display: flex; align-items: center; gap: 9px; padding: 3px 0; font-size: 13px; line-height: 1.25; --w: 25px; border-top: 1px solid #e6dcc4; }
+.ref .rr .cd b { font-size: 10px; } .ref .rr .cd.sp b { display: none; } .ref .rr .cd { box-shadow: none; }
+.ref .rr > span { flex: 1; } .ref .rr > strong { font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; } .ref .rr .r { color: #b3261e; } .ref .rr .g { color: #1d6b32; }
+.ref .two { display: flex; gap: 3px; }
+.ref .ends { display: flex; gap: 8px; margin-top: 9px; } .ref .ends button { flex: 1; min-height: 44px; border-radius: 11px; font-weight: 650; background: #eadfc6; color: #1f2433; } .ref .ends .go { background: #1f3a50; color: #fff; }
 .toast { position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); background: var(--crust); color: var(--text);
          padding: 10px 14px; border-radius: 12px; z-index: 40; box-shadow: 0 6px 24px rgba(0,0,0,.4); width: max-content; max-width: 90vw; font-size: 14px; }
 .fx { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
@@ -562,11 +575,13 @@ function renderGame() {
       <span class="muted">Round ${v.round + 1} of ${S.plan.length}${bidding ? '' : ` · trick ${trickNo}/${v.cards}`}</span>
       <span><button id="mute" aria-label="Sound">${sfx.muted ? '🔇' : '🔊'}</button>&nbsp;&nbsp;<button class="link" id="menu" aria-label="Scores and rules">•••</button></span></div>
     <div class="felt" id="felt"><div class="opps" style="grid-template-columns:repeat(${opps.length},1fr)">${opps.map(p => `<div class="opp">${seat(p)}${bidding ? '' : spot(p)}</div>`).join('')}</div>
-      ${bidding ? '' : spot(ME)}<div class="say" aria-live="polite">${esc(bidding ? 'Bids stay hidden until everyone has one' : say)}</div></div>
+      ${bidding ? '' : spot(ME)}<div class="say" aria-live="polite">${esc(bidding ? 'Bids stay hidden until everyone has one' : say)}</div>
+      <button class="guide" id="guide" aria-label="Quick reference card"><span>Guide</span></button></div>
     ${mid}<div class="foot">${foot}</div>`;
 
   app.querySelector('#back').onclick = leave;
   app.querySelector('#menu').onclick = showScores;
+  app.querySelector('#guide').onclick = e => { e.stopPropagation(); showGuide(); };
   app.querySelector('#mute').onclick = () => { sfx.toggle(); renderGame(); };
   app.querySelector('#felt').onclick = () => { if (hurry) hurry(); };
   app.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { bidPick = +b.dataset.bid; sfx.tock(0, 1.2, 0.5); renderGame(); });
@@ -607,6 +622,46 @@ function showScores() {
       <div style="display:flex;gap:8px;--w:44px">${lastTrick.cards.map(t => `<div style="text-align:center;font-size:12px" class="muted">${cardHtml(t.c)}<div style="margin-top:4px">${esc(nameOf(t.p))}</div></div>`).join('')}</div>` : ''}
     <button class="btn ghost" id="mrules" style="margin-top:16px">How to play</button><button class="btn" data-close style="margin-top:10px">Back to the game</button>`);
   m.querySelector('#mrules').onclick = () => { m.remove(); showRules(); };
+}
+
+// Two-sided card for a glance mid-trick; the full rules live in showRules().
+function showGuide() {
+  const sea = S.deck.includes(R.KRAKEN), n = 10 * (hold || S).cards;
+  const row = (cards, t, pts = '') => `<div class="rr">${cards.length ? `<div class="two">${cards.map(c => cardHtml(c)).join('')}</div>` : ''}<span>${t}</span>${pts}</div>`;
+  const up = x => `<strong class="g">+${x}</strong>`, down = x => `<strong class="r">−${x}</strong>`;
+  const num = (suit, v) => suit * 14 + v - 1;
+  const front = `<h2>What beats what</h2>
+    ${row([R.CAPTAIN], '<b>Captain</b> beats all but a Siren')}
+    ${row([R.PIRATE], '<b>Pirates</b> beat Sirens and numbers')}
+    ${row([R.SIREN], '<b>Sirens</b> beat numbers and the Captain')}
+    ${row([num(R.TRUMP, 9)], '<b>Storms</b> beat the other suits')}
+    ${row([num(0, 9)], '<b>Suit led</b>: highest number')}
+    ${row(sea ? [R.FLAG, R.LOOT] : [R.FLAG], sea ? '<b>Flags</b> and <b>Loot</b> lose' : '<b>Flags</b> lose')}
+    ${row([R.TURNCOAT], '<b>Turncoat</b>: Pirate or Flag, you pick')}
+    ${sea ? row([R.KRAKEN], '<b>Kraken</b>: nobody wins the trick') + row([R.WHALE], '<b>White Whale</b>: highest number of any suit wins') : ''}
+    <div class="rr"><span>Captain, Pirate and Siren together: <b>Siren wins</b>. Same kind twice: <b>first played wins</b>.</span></div>`;
+  const back = `<h2>Scoring</h2>
+    ${row([], '<b>Bid made</b>, each trick', up(20))}
+    ${row([], '<b>Bid missed</b>, each trick off', down(10))}
+    ${row([], '<b>Bid 0, took none</b> this round', up(n))}
+    ${row([], '<b>Bid 0, took any</b> this round', down(n))}
+    <h3>Bonuses, only if you make your bid</h3>
+    ${row([num(0, 14)], 'Each 14 in a trick you win', up(10))}
+    ${row([num(R.TRUMP, 14)], 'Storm 14 in a trick you win', up(20))}
+    ${row([R.PIRATE, R.SIREN], 'Your Pirate takes a Siren, each', up(20))}
+    ${row([R.CAPTAIN, R.PIRATE], 'Your Captain takes a Pirate, each', up(30))}
+    ${row([R.SIREN, R.CAPTAIN], 'Your Siren takes the Captain', up(40))}
+    ${sea ? row([R.LOOT], 'Loot: you and the trick’s winner, if both make bids', up(20)) : ''}`;
+  let side = 0;
+  const m = modal('');
+  m.classList.add('ref');
+  const sheet = m.firstElementChild;
+  sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Quick reference card');
+  const draw = () => {
+    sheet.innerHTML = `${side ? back : front}<div class="ends"><button id="flip">${side ? 'What beats what' : 'Scoring'}</button><button class="go" data-close>Close</button></div>`;
+    sheet.querySelector('#flip').onclick = e => { e.stopPropagation(); side = 1 - side; draw(); };
+  };
+  draw();
 }
 
 function showRules() {
