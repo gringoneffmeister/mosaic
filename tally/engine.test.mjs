@@ -100,3 +100,22 @@ test('simulated games: every size, every option', () => {
   }
   assert.equal(games, 1500); assert.equal(Object.keys(seen).length, 5);
 });
+
+test('any suit rule: every card may be played, and the suit led still wins', () => {
+  const plays = [{ pid: 'a', card: 'B12' }], hand = ['B3', 'A13', 'C1', 'F1'];
+  assert.deepEqual(E.legalCards(hand, plays), ['B3', 'F1']);
+  assert.deepEqual(E.legalCards(hand, plays, true), hand);
+  assert.equal(E.resolveTrick([...plays, { pid: 'b', card: 'A13' }]).winner, 'a');
+  assert.equal(E.resolveTrick([...plays, { pid: 'b', card: 'C1' }]).winner, 'b');
+  const s = E.newGame('');
+  E.setOptions(s, { free: true, schedule: 'brawl' });
+  for (const id of ['a', 'b', 'c']) E.addPlayer(s, id, id);
+  E.startGame(s);
+  for (const id of ['a', 'b', 'c']) E.placeBid(s, id, 1);
+  const [x, y] = s.trick.order;
+  s.hands[x][0] = 'B12'; s.hands[y] = ['B3', 'A13', 'C1', 'F1', 'L2', 'L3'];
+  E.playCard(s, x, 'B12');
+  assert.deepEqual(E.viewFor(s, y).you.legal, s.hands[y]);
+  E.playCard(s, y, 'A13');
+  assert.equal(E.viewFor(s, y).trick.leading, x);
+});

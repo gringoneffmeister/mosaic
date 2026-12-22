@@ -17,7 +17,7 @@ export const SCHEDULES = {
 };
 
 export const DEFAULT_OPTIONS = {
-  kraken: false, whale: false, loot: false, powers: false,
+  kraken: false, whale: false, loot: false, powers: false, free: false,
   book: false, scoring: 'classic', cannonball: false, schedule: 'classic',
 };
 
@@ -69,9 +69,10 @@ export function leadSuit(plays) {
   }
   return null;
 }
-export function legalCards(hand, plays) {
+// `free` is the house rule that nobody has to follow suit. What wins does not change.
+export function legalCards(hand, plays, free = false) {
   const s = leadSuit(plays);
-  if (!s || !hand.some((c) => suitOf(c) === s)) return hand.slice();
+  if (free || !s || !hand.some((c) => suitOf(c) === s)) return hand.slice();
   return hand.filter((c) => suitOf(c) === s || kind(c) !== 'number');
 }
 
@@ -176,7 +177,7 @@ export function cleanName(n) {
 export function setOptions(s, patch) {
   if (s.phase !== 'lobby') fail('Rules are locked once the game starts.');
   const o = s.options;
-  for (const k of ['kraken', 'whale', 'loot', 'powers', 'cannonball', 'book']) if (typeof patch[k] === 'boolean') o[k] = patch[k];
+  for (const k of ['kraken', 'whale', 'loot', 'powers', 'free', 'cannonball', 'book']) if (typeof patch[k] === 'boolean') o[k] = patch[k];
   if (['classic', 'rascal'].includes(patch.scoring)) o.scoring = patch.scoring;
   if (Object.hasOwn(SCHEDULES, String(patch.schedule))) o.schedule = patch.schedule;
 }
@@ -247,7 +248,7 @@ export function playCard(s, id, card, as) {
   if (turnOf(s) !== id) fail('It is not your turn yet.');
   const hand = s.hands[id];
   if (!hand.includes(card)) fail('You do not hold that card.');
-  if (!legalCards(hand, s.trick.plays).includes(card)) fail('You must follow the suit that was led.');
+  if (!legalCards(hand, s.trick.plays, s.options.free).includes(card)) fail('You must follow the suit that was led.');
   if (kind(card) === 'nell') { if (as !== 'pirate' && as !== 'fog') fail('Choose how to play Two-Faced Nell.'); } else as = null;
   hand.splice(hand.indexOf(card), 1);
   commit(s, id, card, as);
@@ -333,7 +334,7 @@ export function autoAct(s, id) {
   }
   if (s.phase === 'playing' && turnOf(s) === id) {
     const need = s.bids[id] > s.won[id], as = need ? 'pirate' : 'fog';
-    const opts = legalCards(s.hands[id], s.trick.plays).sort((a, b) => strength(a) - strength(b));
+    const opts = legalCards(s.hands[id], s.trick.plays, s.options.free).sort((a, b) => strength(a) - strength(b));
     const wins = (c) => resolveTrick(s.trick.plays.concat({ pid: id, card: c, as })).winner === id;
     const w = opts.filter(wins), l = opts.filter((c) => !wins(c));
     const pick = need ? (w.at(-1) ?? opts[0]) : (l.at(-1) ?? opts[0]);
@@ -363,7 +364,7 @@ export function viewFor(s, id, online = () => true) {
   };
   if (live) {
     Object.assign(v, { round: s.round, rounds: s.rounds, cards: s.cards, dealer: s.dealer, starter: s.starter, trickNo: s.trickNo, trick: s.trick && { ...s.trick, suit: leadSuit(s.trick.plays), leading: s.trick.plays.length ? resolveTrick(s.trick.plays).winner : null }, turn: turnOf(s), lastTrick: s.lastTrick, alliances: s.alliances });
-    if (me && s.phase === 'playing' && v.turn === id) v.you.legal = legalCards(s.hands[id], s.trick.plays);
+    if (me && s.phase === 'playing' && v.turn === id) v.you.legal = legalCards(s.hands[id], s.trick.plays, s.options.free);
     if (s.power) {
       v.power = { pid: s.power.pid, who: s.power.who };
       if (s.power.pid === id) { v.power.drawn = s.power.drawn; if (s.power.who === 'sable') v.power.undealt = sortHand(s.deck); }

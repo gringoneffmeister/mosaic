@@ -23,6 +23,7 @@ const en = {
   isYou: 'you', isHost: 'host', offline: 'offline', up: (n) => `Move ${n} up`, down: (n) => `Move ${n} down`, remove: (n) => `Remove ${n}`,
   house: 'House rules', hostSets: (n) => `${n} sets these.`,
   opts: {
+    free: ['Play any suit', 'Play any card you like, even if you have the suit that was led. The suit led still wins, unless a coffin beats it.'],
     powers: ['Wraith powers', 'Win a trick with a wraith to use their special power.'],
     kraken: ['The Kraken', 'Sinks a whole trick. Nobody wins it.'],
     whale: ['The Pale Whale', 'Strips suits and powers. Highest number wins.'],
@@ -80,7 +81,7 @@ const en = {
   rules: (card, o) => `<h2>How to play</h2>
 <p>Each round you look at your cards and call exactly how many tricks you’ll win. Everyone’s bid is revealed at once. Then you play, and only an exact bid pays in full.</p>
 <h3>A trick</h3>
-<p>Each player plays one card, in seating order. You must follow the suit that was led if you have it. Special cards can be played at any time. The winner leads the next trick.</p>
+<p>Each player plays one card, in seating order. ${o.free ? 'In this game you can play any card, even if you have the suit that was led. Another suit still can’t beat the suit led, unless it’s a coffin.' : 'You must follow the suit that was led if you have it. Special cards can be played at any time.'} The winner leads the next trick.</p>
 <p>If fog is led, the next card sets the suit. If a wraith, siren, the Hollow King, the Kraken or the whale is led, there’s no suit to follow. The same goes if one of them comes right after leading fog.</p>
 <h3>The cards</h3>
 ${row(card, 'L9', 'Lanterns, bottles and anchors, 1 to 14', 'Highest card of the suit led wins.')}${row(card, 'C9', 'Coffins, 1 to 14', 'Trump. Any coffin beats the other three suits.')}${row(card, 'W3', 'Wraiths (5)', en.cardText.W + ' If two are played, the first wins.')}${row(card, 'K', 'The Hollow King (1)', en.cardText.K)}${row(card, 'S1', 'Sirens (2)', en.cardText.S + ' If a wraith, the king and a siren all appear, the siren wins.')}${row(card, 'N', 'Two-Faced Nell (1)', 'Play her as a wraith or as fog. You choose when you play her.')}${row(card, 'F1', 'Fog (5)', en.cardText.F + ' If everyone plays fog, the first one wins.')}
@@ -123,6 +124,7 @@ const es = {
   isYou: 'tú', isHost: 'anfitrión', offline: 'sin conexión', up: (n) => `Subir a ${n}`, down: (n) => `Bajar a ${n}`, remove: (n) => `Quitar a ${n}`,
   house: 'Reglas de la casa', hostSets: (n) => `Las elige ${n === 'El anfitrión' ? 'el anfitrión' : n}.`,
   opts: {
+    free: ['Jugar cualquier palo', 'Juega la carta que quieras, aunque tengas el palo que salió. Ese palo sigue ganando, salvo que un ataúd le gane.'],
     powers: ['Poderes de los espectros', 'Gana una baza con un espectro para usar su poder especial.'],
     kraken: ['El Kraken', 'Hunde toda la baza. Nadie la gana.'],
     whale: ['La Ballena Pálida', 'Anula palos y poderes. Gana el número más alto.'],
@@ -180,7 +182,7 @@ const es = {
   rules: (card, o) => `<h2>Cómo se juega</h2>
 <p>En cada ronda miras tus cartas y dices exactamente cuántas bazas vas a ganar. Una baza es una vuelta en la que cada jugador pone una carta. Las apuestas se muestran todas a la vez. Luego juegan, y solo acertar paga completo.</p>
 <h3>Una baza</h3>
-<p>Cada jugador pone una carta, en el orden en que están sentados. Si tienes cartas del palo que salió, debes seguirlo. Las cartas especiales se pueden jugar siempre. Quien gana empieza la siguiente baza.</p>
+<p>Cada jugador pone una carta, en el orden en que están sentados. ${o.free ? 'En esta partida puedes jugar cualquier carta, aunque tengas el palo que salió. Otro palo no le gana al que salió, salvo que sea un ataúd.' : 'Si tienes cartas del palo que salió, debes seguirlo. Las cartas especiales se pueden jugar siempre.'} Quien gana empieza la siguiente baza.</p>
 <p>Si sale niebla, la próxima carta fija el palo. Si sale un espectro, una sirena, el Rey Hueco, el Kraken o la ballena, no hay palo que seguir. Lo mismo pasa si una de ellas viene justo después de la niebla inicial.</p>
 <h3>Las cartas</h3>
 ${row(card, 'L9', 'Faroles, botellas y anclas, del 1 al 14', 'Gana la carta más alta del palo que salió.')}${row(card, 'C9', 'Ataúdes, del 1 al 14', 'Triunfo. Cualquier ataúd gana a los otros tres palos.')}${row(card, 'W3', 'Espectros (5)', es.cardText.W + ' Si salen dos, gana el primero.')}${row(card, 'K', 'El Rey Hueco (1)', es.cardText.K)}${row(card, 'S1', 'Sirenas (2)', es.cardText.S + ' Si aparecen un espectro, el rey y una sirena, gana la sirena.')}${row(card, 'N', 'Nell Dos Caras (1)', 'Juégala como espectro o como niebla. Eliges al jugarla.')}${row(card, 'F1', 'Niebla (5)', es.cardText.F + ' Si todos juegan niebla, gana la primera.')}

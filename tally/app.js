@@ -165,7 +165,7 @@ function lobbyScreen() {
   <h2>${L.rivals}</h2>
   <label class="opt"><b>${L.rivalsLabel}</b><span>${L.list(v.players.filter((p) => !mine(p.id)).map((p) => esc(p.name)))}</span><select class="field" data-opt="rivals">${[1, 2, 3, 4, 5, 6, 7].map((k) => `<option ${k === n - 1 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
   <h2 style="margin-top:26px">${L.house}</h2>
-  ${['powers', 'kraken', 'whale', 'loot'].map(tog).join('')}${o.powers || o.kraken ? tog('book') : ''}
+  ${['free', 'powers', 'kraken', 'whale', 'loot'].map(tog).join('')}${o.powers || o.kraken ? tog('book') : ''}
   <label class="opt"><b>${L.scoring}</b><span>${o.scoring === 'rascal' ? L.rascalText : L.classicText}</span>${pick('scoring', [['classic', L.classic], ['rascal', L.rascal]])}</label>
   ${o.scoring === 'rascal' ? tog('cannonball') : ''}
   <label class="opt"><b>${L.roundsLabel}</b>${pick('schedule', Object.entries(L.schedules))}</label>
