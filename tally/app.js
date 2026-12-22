@@ -154,6 +154,7 @@ const homeScreen = () => `<section class="page home ${L.code}">${scratches()}
   <p class="lede">${L.tagline}</p>
   <div class="fan">${card('W1')}${card('K')}${card('S1')}</div>
   ${table.canResume() ? `<button class="btn wide" data-a="resume">${L.resume}</button><button class="btn plain wide" data-a="new" style="margin-top:12px">${L.start}</button>` : `<button class="btn wide" data-a="new">${L.start}</button>`}
+  <a class="btn plain wide friends" href="https://dead-mans-tally.gringo-games.workers.dev/">${L.friends}</a>
   <div class="links"><a class="link" href="../">${L.allGames}</a><button class="link" data-a="rules">${L.howTo}</button><button class="link" data-a="setup">${L.setup}</button></div></section>`;
 
 function lobbyScreen() {
