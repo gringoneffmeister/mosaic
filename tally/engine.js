@@ -17,7 +17,7 @@ export const SCHEDULES = {
 };
 
 export const DEFAULT_OPTIONS = {
-  kraken: false, whale: false, loot: false, powers: false, free: false,
+  kraken: false, whale: false, loot: false, powers: false, free: false, slow: false,
   book: false, scoring: 'classic', cannonball: false, schedule: 'classic',
 };
 
@@ -177,7 +177,7 @@ export function cleanName(n) {
 export function setOptions(s, patch) {
   if (s.phase !== 'lobby') fail('Rules are locked once the game starts.');
   const o = s.options;
-  for (const k of ['kraken', 'whale', 'loot', 'powers', 'free', 'cannonball', 'book']) if (typeof patch[k] === 'boolean') o[k] = patch[k];
+  for (const k of ['kraken', 'whale', 'loot', 'powers', 'free', 'slow', 'cannonball', 'book']) if (typeof patch[k] === 'boolean') o[k] = patch[k];
   if (['classic', 'rascal'].includes(patch.scoring)) o.scoring = patch.scoring;
   if (Object.hasOwn(SCHEDULES, String(patch.schedule))) o.schedule = patch.schedule;
 }
@@ -192,6 +192,7 @@ export function startGame(s, rand = cryptoRandInt) {
   s.firstDealer = rand(s.players.length);
   if (s.players.length === 2) s.players.push({ id: GHOST_ID, name: 'Old Barnacle', auto: false, score: 0, history: [] });
   s.gameNo++;
+  s.log = s.options.slow ? [] : null; // finished tricks, for players who were away
   s.rounds = SCHEDULES[s.options.schedule].map((n) => dealSize(n, s.players.length));
   s.round = -1;
   dealRound(s, rand);
@@ -263,6 +264,7 @@ function commit(s, pid, card, as) {
     s.bonuses[r.winner].push(...r.bonuses);
     if (r.winner !== GHOST_ID) for (const a of r.allies) if (a !== GHOST_ID) { s.alliances.push({ a, b: r.winner }); s.lastTrick.allies.push(a); }
   }
+  s.log?.push(s.lastTrick);
   s.trick = { order: [], plays: [] };
   s.nextLeader = r.nextLeader;
   const last = s.trickNo === s.cards;
@@ -320,7 +322,7 @@ export function nextRound(s, rand) {
 export function toLobby(s) {
   s.players = humans(s);
   for (const p of s.players) { p.auto = false; p.score = 0; p.history = []; }
-  for (const k of ['hands', 'deck', 'bids', 'cannon', 'bets', 'alliances', 'won', 'bonuses', 'trick', 'power', 'lastTrick', 'rounds', 'round', 'cards']) delete s[k];
+  for (const k of ['hands', 'deck', 'bids', 'cannon', 'bets', 'alliances', 'won', 'bonuses', 'trick', 'power', 'lastTrick', 'rounds', 'round', 'cards', 'log']) delete s[k];
   s.phase = 'lobby';
 }
 
