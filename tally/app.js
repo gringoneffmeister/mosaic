@@ -1,5 +1,6 @@
 import { SPRITE, LOOKS, artURL, cardFace, cardName, loadPictures, look, setLook, suitIcon } from './art.js';
 import { L, LANGS, POWER_CARD, cardText, setLang } from './lang.js';
+import { cardSound, music, sfx, trickSound, unlock } from './sound.js';
 import * as table from './table.js';
 
 const $ = (s) => document.querySelector(s);
@@ -28,18 +29,8 @@ function draw(el, html) {
   drawn.set(el, html); el.innerHTML = html;
   if (key) for (const b of el.querySelectorAll('[data-a]')) if ([b.dataset.a, b.dataset.v].join('|') === key) { b.focus({ preventScroll: true }); break; }
 }
-let audio;
-function bell() {
-  if (store.get('sound') !== 'on') return;
-  try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
-    for (const [f, g, d] of [[523, 0.16, 1.5], [1308, 0.06, 0.8], [1961, 0.03, 0.45]]) {
-      const o = audio.createOscillator(), a = audio.createGain(), t = audio.currentTime;
-      o.frequency.value = f; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + d);
-      o.connect(a).connect(audio.destination); o.start(t); o.stop(t + d);
-    }
-  } catch { /* no audio on this device */ }
-}
+const isOn = (k) => (k === 'bell' ? store.get('sound') === 'on' : store.get(k) !== 'off'); // effects and music start on, the turn bell starts off
+const bell = () => { if (isOn('bell')) sfx('bell'); };
 let wake;
 async function keepAwake() { try { if (document.visibilityState === 'visible' && (!wake || wake.released)) wake = await navigator.wakeLock?.request('screen'); } catch { /* not allowed */ } }
 
@@ -83,6 +74,19 @@ function receive(n) {
   latest = n;
   if (!hold) advance();
 }
+// Special cards as they land, then how the trick went for you. Only for things that happen while you watch.
+let heard = new Set(), deal = '';
+function sounds(n, finished, quiet) {
+  const now = `${n.gameNo}.${n.round}`;
+  if (deal !== now) { deal = now; heard = new Set(); }
+  const plays = [...(finished?.plays ?? []), ...(finished ? [] : n.trick?.plays ?? [])].filter((p) => !heard.has(p.card));
+  for (const p of [...(n.lastTrick?.plays ?? []), ...(finished ? [] : n.trick?.plays ?? [])]) heard.add(p.card);
+  if (quiet || !ready || !isOn('fx')) return;
+  let at = 0;
+  for (const p of plays) { const c = cardSound(p); if (c) { sfx(c, at); at += 0.6; } }
+  const me = finished && n.you && n.players.find((p) => p.id === n.you.id), how = me && trickSound(finished, me, Number(finished.id.split('.')[2]) === n.cards);
+  if (how) sfx(how, at ? at + 0.35 : 0.15);
+}
 function advance() {
   const old = v, n = latest;
   const fresh = !old || !old.lastTrick && !old.trick && old.phase === 'lobby' || old.gameNo !== n.gameNo;
@@ -94,6 +98,7 @@ function advance() {
     hold = n.lastTrick; sel = null; picks = [];
     clearTimeout(holdTimer); holdTimer = setTimeout(release, overlay.innerHTML ? 6500 : hold.bonuses.length || hold.beast || hold.allies.length ? 4200 : 2600);
   }
+  sounds(n, hold, !old || old.gameNo !== n.gameNo);
   seenTrick = id;
   if (sel && !v.you?.hand.includes(sel)) sel = null;
   picks = picks.filter((c) => v.you?.hand.includes(c));
@@ -170,7 +175,8 @@ function lobbyScreen() {
   ${o.scoring === 'rascal' ? tog('cannonball') : ''}
   <label class="opt"><b>${L.roundsLabel}</b>${pick('schedule', Object.entries(L.schedules))}</label>
   <div class="stickybar"><button class="btn wide" data-a="start">${L.dealFor(n)}</button></div>
-  <div class="links"><button class="link" data-a="rules">${L.howTo}</button><button class="link" data-a="setup">${L.setup}</button><button class="link" data-a="leave">${L.leave}</button></div></section>`;
+  <div class="links"><button class="link" data-a="rules">${L.howTo}</button><button class="link" data-a="setup">${L.setup}</button><button class="link" data-a="leave">${L.leave}</button></div>
+  <div class="links">${playing ? `<button class="link" data-a="music">${L.musicIs(isOn('music'))}</button>` : ''}<button class="link" data-a="fx">${L.fxIs(isOn('fx'))}</button></div></section>`;
 }
 
 /* ---------- the table ---------- */
@@ -296,7 +302,10 @@ function show(name, html) {
   if (screen !== name) { screen = name; app.innerHTML = ''; drawn.delete(app); scrollTo(0, 0); if (name !== 'game') lamp.style.transform = ''; }
   if (html !== undefined) draw(app, html);
 }
+// The host's phone plays the music, so a room full of phones doesn't play it eight times.
+const tune = () => music(!!(ready && v && playing && isOn('music')));
 function render() {
+  tune();
   refs.hidden = true;
   if (!ready) return show('setup', setupScreen());
   if (!playing || !v) return show('home', homeScreen());
@@ -358,7 +367,7 @@ function tapRef(i) { const same = refOpen && i === refAt; refAt = i; slideRef(!s
 /* ---------- sheets ---------- */
 function openSheet(html) { const [, title, body] = html.match(/^<h2>(.*?)<\/h2>([^]*)$/); sheet.innerHTML = `<div class="bar"><h2>${title}</h2><button class="btn plain small" data-a="closeSheet">${L.close}</button></div>${body}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
 const rulesHTML = () => L.rules(card, v?.options ?? {});
-const menuHTML = () => { const b = (a, t) => `<button class="btn plain" data-a="${a}">${t}</button>`; return `<h2>${L.menu}</h2><div class="menu">${b('rules', L.howTo)}${b('scores', L.scoresheet)}${b('swapLang', L.language)}${b('swapLook', L.artIs(L.looks[look]))}${b('sound', L.bell(store.get('sound') === 'on'))}${b('end', L.endGame)}${b('leave', L.leaveTable)}</div>`; };
+const menuHTML = () => { const b = (a, t) => `<button class="btn plain" data-a="${a}">${t}</button>`; return `<h2>${L.menu}</h2><div class="menu">${b('rules', L.howTo)}${b('scores', L.scoresheet)}${b('swapLang', L.language)}${b('swapLook', L.artIs(L.looks[look]))}${playing ? b('music', L.musicIs(isOn('music'))) : ''}${b('fx', L.fxIs(isOn('fx')))}${b('sound', L.bell(isOn('bell')))}${b('end', L.endGame)}${b('leave', L.leaveTable)}</div>`; };
 function scoresHTML() {
   const ps = crew();
   return `<h2>${L.scoresheet}</h2><div class="sheetscroll" style="clear:both"><table><thead><tr><th>${L.round}</th>${ps.map((p) => `<th style="max-width:76px">${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${v.rounds.map((c, i) => `<tr><td>${i + 1} <span class="muted">(${c})</span></td>${ps.map((p) => `<td>${p.history[i] ? `${signed(p.history[i].total)}<br><small class="muted">${p.history[i].won}/${p.history[i].bid}</small>` : ''}</td>`).join('')}</tr>`).join('')}<tr><td><b>${L.total}</b></td>${ps.map((p) => `<td><b>${num(p.score)}</b></td>`).join('')}</tr></tbody></table></div>`;
@@ -381,7 +390,9 @@ const ACT = {
   menu: () => openSheet(menuHTML()),
   scores: () => openSheet(scoresHTML()),
   closeSheet: () => sheet.close(),
-  sound: () => { store.set('sound', store.get('sound') === 'on' ? 'off' : 'on'); bell(); openSheet(menuHTML()); },
+  sound: () => { store.set('sound', isOn('bell') ? 'off' : 'on'); bell(); openSheet(menuHTML()); },
+  music: () => { store.set('music', isOn('music') ? 'off' : 'on'); if (sheet.open) openSheet(menuHTML()); render(); },
+  fx: () => { store.set('fx', isOn('fx') ? 'off' : 'on'); if (isOn('fx')) sfx('hit'); if (sheet.open) openSheet(menuHTML()); render(); },
   start: () => send({ t: 'start' }), next: () => send({ t: 'next', round: v.round }), lobby: () => send({ t: 'lobby' }),
   end: () => { if (confirm(L.confirmEnd)) { sheet.close(); send({ t: 'lobby' }); } },
   leave: () => { location.reload(); }, // the game is saved after every card
@@ -399,9 +410,10 @@ const ACT = {
   power: (x) => { const [k, val] = x.split(':'); send({ t: 'power', a: { [k]: k === 'leader' ? val : Number(val) } }); },
 };
 document.addEventListener('click', (e) => {
-  if (store.get('sound') === 'on' && !audio) try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* none */ }
+  if (isOn('fx') || isOn('music') || isOn('bell')) unlock();
   const b = e.target.closest('[data-a]');
   if (b && !b.disabled) ACT[b.dataset.a]?.(b.dataset.v, b);
+  tune();
 });
 document.addEventListener('change', (e) => {
   const o = e.target.dataset?.opt;

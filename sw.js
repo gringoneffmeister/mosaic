@@ -2,7 +2,7 @@
 // Opening any game online once stores all of them. Online, pages load fresh from the network
 // (so a move link never meets old code); with no signal, or a network that stalls, the saved copy is used.
 // Bump VERSION when FILES changes.
-const VERSION = 'mosaic-v14';
+const VERSION = 'mosaic-v15';
 const FILES = [
   './', 'index.html', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png', 'sfx.js', 'theme.js', 'theme.css',
   'mosaic/', 'mosaic/index.html', 'mosaic/engine.js', 'mosaic/bot.js', 'mosaic/manifest.json', 'mosaic/icon.svg', 'mosaic/icon-180.png', 'mosaic/icon-512.png',
@@ -20,7 +20,7 @@ const FILES = [
   'tally/cards/toon/N.webp', 'tally/cards/toon/P.webp', 'tally/cards/toon/S.webp', 'tally/cards/toon/W1.webp', 'tally/cards/toon/W2.webp', 'tally/cards/toon/W3.webp',
   'tally/cards/toon/W4.webp', 'tally/cards/toon/W5.webp', 'tally/cards/toon/X.webp', 'tally/engine.js', 'tally/fonts/grenze-gotisch-latin-600-normal.woff2', 'tally/fonts/grenze-gotisch-latin-800-normal.woff2',
   'tally/fonts/grenze-latin-400-italic.woff2', 'tally/fonts/grenze-latin-400-normal.woff2', 'tally/fonts/grenze-latin-600-normal.woff2', 'tally/grain.png', 'tally/icon-180.png', 'tally/icon.svg',
-  'tally/index.html', 'tally/lang.js', 'tally/manifest.json', 'tally/style.css', 'tally/table.js', 'tally/icon-512.png',
+  'tally/index.html', 'tally/lang.js', 'tally/sound.js', 'tally/manifest.json', 'tally/style.css', 'tally/table.js', 'tally/icon-512.png',
 ];
 const WAIT = 4000;
 
