@@ -2,7 +2,7 @@
 // Opening any game online once stores all of them. Online, pages load fresh from the network
 // (so a move link never meets old code); with no signal, or a network that stalls, the saved copy is used.
 // Bump VERSION when FILES changes.
-const VERSION = 'mosaic-v15';
+const VERSION = 'mosaic-v16';
 const FILES = [
   './', 'index.html', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png', 'sfx.js', 'theme.js', 'theme.css',
   'mosaic/', 'mosaic/index.html', 'mosaic/engine.js', 'mosaic/bot.js', 'mosaic/manifest.json', 'mosaic/icon.svg', 'mosaic/icon-180.png', 'mosaic/icon-512.png',
@@ -37,6 +37,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.url.includes('.mp4')) return; // video streams in pieces and is too big to keep
   e.respondWith(caches.open(VERSION).then(cache => new Promise(resolve => {
     let done = false;
     const finish = r => { if (!done && r) { done = true; resolve(r); } };

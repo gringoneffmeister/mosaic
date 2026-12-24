@@ -160,7 +160,7 @@ const homeScreen = () => `<section class="page home ${L.code}">${scratches()}
   <div class="fan">${card('W1')}${card('K')}${card('S1')}</div>
   ${table.canResume() ? `<button class="btn wide" data-a="resume">${L.resume}</button><button class="btn plain wide" data-a="new" style="margin-top:12px">${L.start}</button>` : `<button class="btn wide" data-a="new">${L.start}</button>`}
   <a class="btn plain wide friends" href="https://dead-mans-tally.gringo-games.workers.dev/">${L.friends}</a>
-  <div class="links"><a class="link" href="../">${L.allGames}</a><button class="link" data-a="rules">${L.howTo}</button><button class="link" data-a="setup">${L.setup}</button></div></section>`;
+  <div class="links"><a class="link" href="../">${L.allGames}</a><button class="link" data-a="film">${L.film}</button><button class="link" data-a="rules">${L.howTo}</button><button class="link" data-a="setup">${L.setup}</button></div></section>`;
 
 function lobbyScreen() {
   const o = v.options, n = v.players.length;
@@ -175,7 +175,7 @@ function lobbyScreen() {
   ${o.scoring === 'rascal' ? tog('cannonball') : ''}
   <label class="opt"><b>${L.roundsLabel}</b>${pick('schedule', Object.entries(L.schedules))}</label>
   <div class="stickybar"><button class="btn wide" data-a="start">${L.dealFor(n)}</button></div>
-  <div class="links"><button class="link" data-a="rules">${L.howTo}</button><button class="link" data-a="setup">${L.setup}</button><button class="link" data-a="leave">${L.leave}</button></div>
+  <div class="links"><button class="link" data-a="film">${L.film}</button><button class="link" data-a="rules">${L.howTo}</button><button class="link" data-a="setup">${L.setup}</button><button class="link" data-a="leave">${L.leave}</button></div>
   <div class="links">${playing ? `<button class="link" data-a="music">${L.musicIs(isOn('music'))}</button>` : ''}<button class="link" data-a="fx">${L.fxIs(isOn('fx'))}</button></div></section>`;
 }
 
@@ -303,7 +303,7 @@ function show(name, html) {
   if (html !== undefined) draw(app, html);
 }
 // The host's phone plays the music, so a room full of phones doesn't play it eight times.
-const tune = () => music(!!(ready && v && playing && isOn('music')));
+const tune = () => music(!!(ready && v && playing && isOn('music') && !sheet.querySelector('video')));
 function render() {
   tune();
   refs.hidden = true;
@@ -366,8 +366,13 @@ function tapRef(i) { const same = refOpen && i === refAt; refAt = i; slideRef(!s
 
 /* ---------- sheets ---------- */
 function openSheet(html) { const [, title, body] = html.match(/^<h2>(.*?)<\/h2>([^]*)$/); sheet.innerHTML = `<div class="bar"><h2>${title}</h2><button class="btn plain small" data-a="closeSheet">${L.close}</button></div>${body}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
-const rulesHTML = () => L.rules(card, v?.options ?? {});
-const menuHTML = () => { const b = (a, t) => `<button class="btn plain" data-a="${a}">${t}</button>`; return `<h2>${L.menu}</h2><div class="menu">${b('rules', L.howTo)}${b('scores', L.scoresheet)}${b('swapLang', L.language)}${b('swapLook', L.artIs(L.looks[look]))}${playing ? b('music', L.musicIs(isOn('music'))) : ''}${b('fx', L.fxIs(isOn('fx')))}${b('sound', L.bell(isOn('bell')))}${b('end', L.endGame)}${b('leave', L.leaveTable)}</div>`; };
+const rulesHTML = () => L.rules(card, v?.options ?? {}).replace('</h2>', `</h2><button class="btn wide" data-a="film" style="margin:16px 0 4px">${L.film}</button>`);
+// The how-to-play video, in the language this phone is using.
+const FILM = 'video/how-to-play-';
+const filmHTML = () => `<h2>${L.howTo}</h2><video class="film" src="${FILM}${L.code}.mp4" poster="${FILM}${L.code}.jpg" controls autoplay playsinline></video>`;
+sheet.addEventListener('close', () => { const f = sheet.querySelector('video'); if (f) { f.pause(); f.remove(); tune(); } });
+sheet.addEventListener('error', (e) => { if (e.target.matches?.('video')) toast(L.filmFail); }, true);
+const menuHTML = () => { const b = (a, t) => `<button class="btn plain" data-a="${a}">${t}</button>`; return `<h2>${L.menu}</h2><div class="menu">${b('film', L.film)}${b('rules', L.howTo)}${b('scores', L.scoresheet)}${b('swapLang', L.language)}${b('swapLook', L.artIs(L.looks[look]))}${playing ? b('music', L.musicIs(isOn('music'))) : ''}${b('fx', L.fxIs(isOn('fx')))}${b('sound', L.bell(isOn('bell')))}${b('end', L.endGame)}${b('leave', L.leaveTable)}</div>`; };
 function scoresHTML() {
   const ps = crew();
   return `<h2>${L.scoresheet}</h2><div class="sheetscroll" style="clear:both"><table><thead><tr><th>${L.round}</th>${ps.map((p) => `<th style="max-width:76px">${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${v.rounds.map((c, i) => `<tr><td>${i + 1} <span class="muted">(${c})</span></td>${ps.map((p) => `<td>${p.history[i] ? `${signed(p.history[i].total)}<br><small class="muted">${p.history[i].won}/${p.history[i].bid}</small>` : ''}</td>`).join('')}</tr>`).join('')}<tr><td><b>${L.total}</b></td>${ps.map((p) => `<td><b>${num(p.score)}</b></td>`).join('')}</tr></tbody></table></div>`;
@@ -386,7 +391,7 @@ const ACT = {
   swapLang: () => { chooseLang(L.code === 'en' ? 'es' : 'en'); if (sheet.open) openSheet(menuHTML()); render(); },
   ref: (i) => { if (!refDragged) tapRef(Number(i)); }, closeRef: () => { if (!refDragged) slideRef(false); },
   new: () => { if (!table.canResume() || confirm(L.confirmNew)) sit(table.open); }, resume: () => sit(table.resume),
-  rules: () => openSheet(rulesHTML()),
+  rules: () => openSheet(rulesHTML()), film: () => openSheet(filmHTML()),
   menu: () => openSheet(menuHTML()),
   scores: () => openSheet(scoresHTML()),
   closeSheet: () => sheet.close(),

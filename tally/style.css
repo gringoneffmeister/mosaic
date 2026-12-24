@@ -216,3 +216,4 @@ th:first-child,td:first-child{text-align:left}
 @media (prefers-reduced-motion:reduce){*,::after{animation:none!important;transition:none!important}}
 .home .links{gap:4px 16px}.links .link{display:inline-flex;align-items:center}
 .friends{margin-top:12px;text-decoration:none;display:flex;align-items:center;justify-content:center}
+.film{display:block;clear:both;margin:12px auto 0;width:min(100%,calc((100dvh - 110px)*9/16));height:auto;aspect-ratio:9/16;background:#000;border-radius:6px}
