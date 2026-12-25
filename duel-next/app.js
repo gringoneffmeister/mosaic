@@ -40,23 +40,28 @@
 
   /* ---------- home ---------- */
   const FACE = { tide: 'dawnwarden', patrol: 'oathknight', ember: 'emberwyrm', wild: 'forestheart', order: 'blackhand', deep: 'oldman', brass: 'tripod', dragons: 'runedragon' };
+  const own = id => OWN[id][0], picked = () => (opt.mine ? MY.playable(opt.mine) : null); // the deck you made and chose, if it can be played
+  const MY = DuelBuild.ui({ app, read, write, sheet, close, toast, pip, landPip, cost, key, pic, zoom: d => face(d), own, S, art: id => `<img src="../duel/art/${id}.jpg" alt="">`, home: keep => { const y = scrollY; home(); if (keep) scrollTo(0, y); }, start: () => start(), choose: id => { opt.mine = id; write('opt', opt); }, gone: id => { if (opt.mine === id) { opt.mine = null; write('opt', opt); } } });
   function home() {
+    MY.leave();
     run++; busy = false; g = null; F.forget(); close();
+    const my = picked();
     let saved = read('game'); if (saved && saved.v !== 2) { write('game', null); saved = null; } // from before the big card set
     app.innerHTML = `<div class="home"><a href="../">‹ All games</a>
       <img class="hero" src="../duel/art/orchid.jpg" alt="">
       <h1>Midnight Orchid</h1><p><b>Preview of the new table.</b> A wizards' duel, the old-school way. Play lands, summon creatures, throw fire. Take the computer from 20 life to nothing.</p>
-      <h2>Your deck</h2><div class="decks">${Object.entries(DECKS).map(([k, d]) => `<button class="deck ${opt.deck === k ? 'on' : ''}" data-a="deck" data-v="${k}" aria-pressed="${opt.deck === k}">
+      <h2>Your deck</h2><div class="decks">${Object.entries(DECKS).map(([k, d]) => `<button class="deck ${!my && opt.deck === k ? 'on' : ''}" data-a="deck" data-v="${k}" aria-pressed="${!my && opt.deck === k}">
         <img src="../duel/art/${FACE[k]}.jpg" alt=""><div><b>${d.name}</b><small>${[...d.cols].map(c => pip(c)).join('')} ${d.blurb}</small></div></button>`).join('')}</div>
+      ${MY.tiles(my ? opt.mine : null)}
       <h2>Computer</h2><div class="seg">${['easy', 'medium', 'hard'].map(l => `<button class="${opt.level === l ? 'on' : ''}" data-a="level" data-v="${l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div>
       <div class="stackb play">${saved ? '<button class="btn go" data-a="resume">Continue your duel</button>' : ''}<button class="btn ${saved ? '' : 'go'}" data-a="start">New duel</button></div><div class="stackb"><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="names">Card names</button></div>
       ${rec.won + rec.lost ? `<p style="margin-top:16px;text-align:center">Won ${rec.won} · Lost ${rec.lost}</p>` : ''}</div>`;
   }
   function start() {
     run++; busy = false;
-    const seed = crypto.getRandomValues(new Uint32Array(1))[0], others = Object.keys(DECKS).filter(k => k !== opt.deck), foe = others[(seed >>> 1) % others.length];
-    g = E.newGame({ seed, decks: [opt.deck, foe], first: seed & 1 });
-    g.level = opt.level; g.v = 2; g.decks = [opt.deck, foe]; F.forget(); ui = fresh();
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0], my = picked(), others = Object.keys(DECKS).filter(k => my || k !== opt.deck), foe = others[(seed >>> 1) % others.length];
+    g = E.newGame({ seed, decks: [my || opt.deck, foe], first: seed & 1 });
+    g.level = opt.level; g.v = 2; g.decks = [my ? 'mine' : opt.deck, foe]; if (my) g.my = { cols: my.cols, face: my.face }; F.forget(); ui = fresh();
     ui.note = g.active === ME ? 'You go first.' : 'The computer goes first.';
     ui.note = `The computer plays ${DECKS[foe].name}. ` + ui.note;
     loop();
@@ -178,10 +183,11 @@
     const o = rest.map(m => { const h = m.on !== null && E.perm(g, m.on); return `<button class="th ${m.tapped ? 'tap' : ''} ${lit({ k: 'bf', i: m.i }) ? 'lit' : ui.aim ? 'dimmed' : ''}" style="${key(m.d)}" data-a="perm" data-i="${m.i}" data-k="c${m.id}" ${p === ME ? '' : 'data-foe="1"'} aria-label="${m.d.name}${m.tapped ? ', tapped' : ''}${h ? ' on ' + h.d.name : ''}">${pic(m.d)}</button>`; });
     return `<div class="strip">${(ui.aim ? o.concat(l) : l.concat(o)).join('')}</div>`;
   }
+  const look = p => (p === ME && g.my ? g.my : { cols: DECKS[deckOf(p)].cols, face: FACE[deckOf(p)] });
   const deckOf = p => (g.decks && DECKS[g.decks[p]] ? g.decks[p] : p ? 'ember' : 'tide');
   function who(p) {
-    const P = g.pl[p], pool = Object.entries(P.pool).flatMap(([c, n]) => Array(n).fill(c)), dk = deckOf(p);
-    return `<div class="who ${g.active === p ? 'turn' : ''} ${lit({ k: 'pl', p }) ? 'lit' : ''}" data-p="${p}" style="--k:var(--${DECKS[dk].cols[0]})"><button class="port" data-a="player" data-p="${p}" style="background-image:url(../duel/art/${FACE[dk]}.jpg)" aria-label="${p === ME ? 'You' : 'Computer'}"></button>
+    const P = g.pl[p], pool = Object.entries(P.pool).flatMap(([c, n]) => Array(n).fill(c)), lk = look(p);
+    return `<div class="who ${g.active === p ? 'turn' : ''} ${lit({ k: 'pl', p }) ? 'lit' : ''}" data-p="${p}" style="--k:var(--${lk.cols[0]})"><button class="port" data-a="player" data-p="${p}" style="background-image:url(../duel/art/${lk.face}.jpg)" aria-label="${p === ME ? 'You' : 'Computer'}"></button>
       <div class="info"><div class="top"><button class="life ${P.life <= 5 ? 'low' : ''}" data-a="player" data-p="${p}" aria-label="${p === ME ? 'Your' : "Computer's"} life: ${P.life}">${P.life}</button>
       <span class="nm"><b>${p === ME ? 'You' : 'Computer'}</b><small>${p === ME ? '' : `${P.hand.length} in hand · `}${P.lib.length} ${p === ME ? 'cards ' : ''}left${P.aside.length ? ` · ${P.aside.length} aside` : ''}</small></span>
       ${pool.length ? `<span class="pool">${pool.length > 6 ? pool.length + ' ' + [...new Set(pool)].map(c => pip(c)).join('') : pool.map(c => pip(c)).join('')}</span>` : ''}
@@ -251,7 +257,7 @@
     const [say, btns] = prompt(), fight = g.atk.length > 0, row = p => `<div class="row" data-p="${p}">${E.mine(g, p).filter(E.isCr).map(creature).join('')}</div>`;
     const hand = g.pl[ME].hand.slice().sort((a, b) => (E.def(g, a).t === 'land') - (E.def(g, b).t === 'land') || E.cmc(E.def(g, a)) - E.cmc(E.def(g, b)) || (E.def(g, a).id < E.def(g, b).id ? -1 : 1));
     F.snap(g);
-    app.innerHTML = `<div class="table ${fight ? 'fight' : ''} ${g.active === ME ? 'my' : 'its'}" style="--a:var(--${DECKS[deckOf(FOE)].cols[0]});--b:var(--${DECKS[deckOf(ME)].cols[0]})">${who(FOE)}${row(FOE)}${fight ? row(ME) + middle(say) : middle(say) + row(ME)}${who(ME)}
+    app.innerHTML = `<div class="table ${fight ? 'fight' : ''} ${g.active === ME ? 'my' : 'its'}" style="--a:var(--${look(FOE).cols[0]});--b:var(--${look(ME).cols[0]})">${who(FOE)}${row(FOE)}${fight ? row(ME) + middle(say) : middle(say) + row(ME)}${who(ME)}
       <div class="btns">${btns}</div><div class="hand">${hand.map(id => hcard(E.def(g, id), `data-a="hand" data-i="${id}" data-k="c${id}"`, can.has(id) ? 'can' : '')).join('')}</div></div>`;
     fit();
     F.play(g, big);
@@ -344,6 +350,7 @@
     <h4>The goal</h4><p>Both start at 20 life. Take the computer to zero. You also win if it has to draw and has no cards left.</p>
     <h4>Your turn</h4><p>Your cards untap and you draw one. Then your main phase: play one land, and cast what you can afford. Then attack. Then a second main phase, if you still have something to play.</p>
     <h4>Mana</h4><p>Lands make mana. The circles on a card are its cost: a colored circle needs that color, a number takes any. ${[...'WUBRG'].map(c => `${pip(c)} ${COLN[c].toLowerCase()}`).join(', ')}. Your lands are tapped for you when you cast. To choose yourself, tap the land first.</p><p>${TAP} before a colon means: turn this card sideways to use it. It untaps at the start of your next turn.</p><p><b>Mana burn:</b> mana you make and don't spend by the end of the phase costs you that much life.</p>
+    <h4>Your own deck</h4><p>Under Made by you, tap New deck. At least 60 cards, up to 4 of each, and only 1 of the strongest ones. Basic lands have no limit. Decks stay on this device, so copy the good ones out as text.</p>
     <h4>Creatures</h4><p>The numbers are strength / toughness. A creature can't attack the turn it arrives. Attacking taps it, so it can't block on the computer's turn. Damage goes away at the end of the turn.</p>
     <h4>Combat</h4><p>The attacker picks attackers, the defender picks blockers. Unblocked creatures hit the player. Blocked ones fight. Only fliers block fliers. First strike hits first. A tapped blocker deals no damage.</p>
     <h4>Responding</h4><p>Instants can be played at any time, even on top of another spell. The last one played happens first. The game stops and asks whenever you hold something you could use.</p>
@@ -386,7 +393,7 @@
   }
 
   const DO = {
-    deck: v => { opt.deck = v.v; write('opt', opt); home(); }, level: v => { opt.level = v.v; write('opt', opt); home(); },
+    deck: v => { opt.deck = v.v; opt.mine = null; write('opt', opt); home(); }, level: v => { opt.level = v.v; write('opt', opt); home(); },
     start, resume, home, close: () => { ui.pre = null; close(); if (g) draw(); }, rules: () => sheet(RULES),
     menu: () => sheet(`<h3>Menu</h3><button class="btn" data-a="mute">Sound: ${S.muted ? 'off' : 'on'}</button><button class="btn" data-a="log">What happened</button><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="home">Leave the table (saved)</button>${g.over === null ? '<button class="btn" data-a="concede">Concede</button>' : ''}<button class="btn go" data-a="close">Back to the duel</button>`),
     concede: () => sheet('<h3>Concede this duel?</h3><p class="now">It counts as a loss.</p><button class="btn" data-a="concede2">Yes, concede</button><button class="btn go" data-a="close">Keep playing</button>'),
@@ -436,6 +443,7 @@
     pick: v => { const o = g.pend.opts.find(x => String(x) === v.i), n = g.pend.type === 'order' ? g.pend.opts.length : g.pend.n; if (picks.includes(o)) picks = picks.filter(x => x !== o); else { if (picks.length === n) { if (n === 1) picks = []; else return; } picks.push(o); } const y = veil.firstChild.scrollTop; chooser(); veil.firstChild.style.animation = 'none'; veil.firstChild.scrollTop = y; },
     picked: () => { const ids = picks; picks = []; send({ a: g.pend.type === 'order' ? 'order' : 'choose', ids }); },
   };
+  Object.assign(DO, MY.DO);
   /* ---------- dragging: hand cards onto the table, creatures into the fight ---------- */
   let dr = null, quietUntil = 0;
   const mineToMove = () => !busy && g && g.over === null && g.pend && g.pend.p === ME && !ui.aim && veil.hidden;
