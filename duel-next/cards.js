@@ -327,6 +327,7 @@
       claywalker: 4, tripod: 3, sleepinggiant: 1, dreadengine: 1, ironram: 2,
       smokemask: 1, debtengine: 1, candlerack: 1, foolshood: 1, crackeddiamond: 1, barbedquiver: 1, winterstone: 1, tumblingmoon: 1, sunloop: 1, bluecharm: 1, redcharm: 1, frostengine: 1,
       borrowed: 1, recast: 1, splitflame: 1, hotanswer: 1, ruststorm: 1, rockrain: 1, sackcity: 1, glacierbreak: 1, groundshaker: 1, forgehammer: 1, skyfire: 3, duneefreet: 2 } },
+    patrol: { name: 'Dawn Patrol', cols: 'W', blurb: 'Small, fast white creatures under a banner', list: { meadow: 17, borderfort: 1, quarry: 1, forge: 2, pridecub: 4, whitehand: 4, oathknight: 4, stormkite: 3, dawnwarden: 2, streetpreacher: 2, disarm: 4, banner: 4, unmake: 2, landtithe: 2, scorchedmap: 1, scales: 1, greatcrusade: 1, brightanswer: 1, banish: 1, palecharm: 1, orchid: 1, sunloop: 1 } },
     dragons: { name: 'Court of Dragons', cols: 'WUBRG', blurb: 'All five colors, all the legends', list: {
       brasscity: 4, greenlagoon: 4, grassyvale: 4, saltmeadow: 2, redmesa: 2, rotwood: 2, burntgrove: 1, drownedfen: 1, grove: 2, meadow: 1, shoal: 1, highcourt: 1, meltingtrail: 1,
       oldking: 1, runedragon: 1, courtdragon: 1, plainsdragon: 1, fangdragon: 1, blacksword: 1, umberronin: 1, captivequeen: 1, quietabbot: 1, kindhippo: 1, dreamkeeper: 1, swampregent: 1,

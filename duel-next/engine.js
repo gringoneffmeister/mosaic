@@ -504,6 +504,7 @@
       // Things may have moved since the question was queued.
       if (a.zone === 'bf' && a.opts) { a.opts = a.opts.filter(i => perm(s, i)); a.n = Math.min(a.n, a.opts.length); }
       if (a.zone === 'hand') { a.opts = a.opts.filter(id => s.pl[a.p].hand.includes(id)); a.n = Math.min(a.n, a.opts.length); }
+      if (['tutor', 'totop', 'fetch'].includes(a.op)) { a.opts = a.opts.filter(id => s.pl[a.p].lib.includes(id)); a.n = Math.min(a.n, a.opts.length); }
       if (a.type === 'aim') { a.targets = a.targets.filter(t => (t.k === 'bf' ? perm(s, t.i) : t.k === 'st' ? s.stack.some(x => x.i === t.i) : true)); if (!a.targets.length) return; } else if (a.type !== 'pay' && !a.opts.length) { if (['toll', 'recast', 'pit', 'feed12'].includes(a.op)) ANSWER[a.op](s, a, []); return; }
       s.pend = Object.assign({ type: 'choose' }, a);
     },
