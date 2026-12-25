@@ -2,7 +2,7 @@
 // Opening any game online once stores all of them. Online, pages load fresh from the network
 // (so a move link never meets old code); with no signal, or a network that stalls, the saved copy is used.
 // Bump VERSION when FILES changes.
-const VERSION = 'mosaic-v16';
+const VERSION = 'mosaic-v17';
 const FILES = [
   './', 'index.html', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png', 'sfx.js', 'theme.js', 'theme.css',
   'mosaic/', 'mosaic/index.html', 'mosaic/engine.js', 'mosaic/bot.js', 'mosaic/manifest.json', 'mosaic/icon.svg', 'mosaic/icon-180.png', 'mosaic/icon-512.png',
@@ -21,6 +21,16 @@ const FILES = [
   'tally/cards/toon/W4.webp', 'tally/cards/toon/W5.webp', 'tally/cards/toon/X.webp', 'tally/engine.js', 'tally/fonts/grenze-gotisch-latin-600-normal.woff2', 'tally/fonts/grenze-gotisch-latin-800-normal.woff2',
   'tally/fonts/grenze-latin-400-italic.woff2', 'tally/fonts/grenze-latin-400-normal.woff2', 'tally/fonts/grenze-latin-600-normal.woff2', 'tally/grain.png', 'tally/icon-180.png', 'tally/icon.svg',
   'tally/index.html', 'tally/lang.js', 'tally/sound.js', 'tally/manifest.json', 'tally/style.css', 'tally/table.js', 'tally/icon-512.png',
+  'duel/', 'duel/index.html', 'duel/style.css', 'duel/cards.js', 'duel/engine.js', 'duel/bot.js', 'duel/app.js', 'duel/manifest.json', 'duel/icon-180.png', 'duel/icon-512.png',
+  'duel/art/archive.jpg', 'duel/art/backdraft.jpg', 'duel/art/banner.jpg', 'duel/art/bargain.jpg', 'duel/art/blackcharm.jpg', 'duel/art/bluecharm.jpg', 'duel/art/bones.jpg',
+  'duel/art/burntoash.jpg', 'duel/art/choir.jpg', 'duel/art/cinderfen.jpg', 'duel/art/counsel.jpg', 'duel/art/courtknife.jpg', 'duel/art/crag.jpg', 'duel/art/cryptbaron.jpg',
+  'duel/art/dawnwarden.jpg', 'duel/art/dayofruin.jpg', 'duel/art/deepdjinn.jpg', 'duel/art/disarm.jpg', 'duel/art/doomdial.jpg', 'duel/art/dread.jpg', 'duel/art/duneefreet.jpg',
+  'duel/art/eldermemory.jpg', 'duel/art/emberwyrm.jpg', 'duel/art/emptymind.jpg', 'duel/art/fen.jpg', 'duel/art/floodthought.jpg', 'duel/art/forge.jpg', 'duel/art/frostengine.jpg',
+  'duel/art/graveknight.jpg', 'duel/art/insight.jpg', 'duel/art/irongrip.jpg', 'duel/art/ironram.jpg', 'duel/art/ledger.jpg', 'duel/art/meadow.jpg', 'duel/art/mindspike.jpg',
+  'duel/art/mindwraith.jpg', 'duel/art/mirrortwin.jpg', 'duel/art/oathknight.jpg', 'duel/art/orchid.jpg', 'duel/art/pact.jpg', 'duel/art/palecharm.jpg', 'duel/art/pridecub.jpg',
+  'duel/art/puppet.jpg', 'duel/art/quarry.jpg', 'duel/art/quench.jpg', 'duel/art/quiettower.jpg', 'duel/art/redcharm.jpg', 'duel/art/saltmeadow.jpg', 'duel/art/sandtyrant.jpg',
+  'duel/art/scales.jpg', 'duel/art/scorchedmap.jpg', 'duel/art/shoal.jpg', 'duel/art/siphon.jpg', 'duel/art/skyfire.jpg', 'duel/art/sparkrunner.jpg', 'duel/art/spinfate.jpg',
+  'duel/art/stolenhour.jpg', 'duel/art/stormkite.jpg', 'duel/art/sunloop.jpg', 'duel/art/swallowed.jpg', 'duel/art/thumbscrew.jpg', 'duel/art/unmake.jpg', 'duel/art/unspeak.jpg',
 ];
 const WAIT = 4000;
 
