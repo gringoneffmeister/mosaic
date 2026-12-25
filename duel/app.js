@@ -39,7 +39,7 @@
   const cardName = t => (t.k === 'pl' ? (t.p === ME ? 'you' : 'the computer') : t.k === 'gy' ? E.def(g, t.id).name : t.k === 'st' ? (g.stack.find(x => x.i === t.i) || { d: {} }).d.name : (t.i !== undefined && E.perm(g, t.i) ? (E.perm(g, t.i).ctl === ME ? 'your ' : '') + E.perm(g, t.i).d.name : ''));
 
   /* ---------- home ---------- */
-  const FACE = { tide: 'dawnwarden', patrol: 'oathknight', ember: 'emberwyrm', wild: 'forestheart', order: 'blackhand', deep: 'oldman', brass: 'tripod', dragons: 'runedragon' };
+  const FACE = { tide: 'dawnwarden', patrol: 'oathknight', keep: 'stormkite', tower: 'deepdjinn', grave: 'mindwraith', goblins: 'goblinchief', oldwood: 'greatworm', ember: 'emberwyrm', wild: 'forestheart', order: 'blackhand', deep: 'oldman', brass: 'tripod', dragons: 'runedragon' };
   const own = id => OWN[id][0], picked = () => (opt.mine ? MY.playable(opt.mine) : null); // the deck you made and chose, if it can be played
   const MY = DuelBuild.ui({ app, read, write, sheet, close, toast, pip, landPip, cost, key, pic, zoom: d => face(d), own, S, art: id => `<img src="art/${id}.jpg" alt="">`, home: keep => { const y = scrollY; home(); if (keep) scrollTo(0, y); }, start: () => start(), choose: id => { opt.mine = id; write('opt', opt); }, gone: id => { if (opt.mine === id) { opt.mine = null; write('opt', opt); } } });
   function home() {
@@ -50,8 +50,8 @@
     app.innerHTML = `<div class="home"><a href="../">‹ All games</a>
       <img class="hero" src="art/orchid.jpg" alt="">
       <h1>Midnight Orchid</h1><p>A wizards' duel, the old-school way. Play lands, summon creatures, throw fire. Take the computer from 20 life to nothing.</p>
-      <h2>Your deck</h2><div class="decks">${Object.entries(DECKS).map(([k, d]) => `<button class="deck ${!my && opt.deck === k ? 'on' : ''}" data-a="deck" data-v="${k}" aria-pressed="${!my && opt.deck === k}">
-        <img src="art/${FACE[k]}.jpg" alt=""><div><b>${d.name}</b><small>${[...d.cols].map(c => pip(c)).join('')} ${d.blurb}</small></div></button>`).join('')}</div>
+      <h2>Your deck</h2>${[['One color', d => d.cols.length === 1], ['More colors', d => d.cols.length > 1]].map(([t, fits]) => `<h3>${t}</h3><div class="decks">${Object.entries(DECKS).filter(([, d]) => fits(d)).map(([k, d]) => `<button class="deck ${!my && opt.deck === k ? 'on' : ''}" data-a="deck" data-v="${k}" aria-pressed="${!my && opt.deck === k}">
+        <img src="art/${FACE[k]}.jpg" alt=""><div><b>${d.name}</b><small>${[...d.cols].map(c => pip(c)).join('')} ${d.blurb}</small></div></button>`).join('')}</div>`).join('')}
       ${MY.tiles(my ? opt.mine : null)}
       <h2>Computer</h2><div class="seg">${['easy', 'medium', 'hard'].map(l => `<button class="${opt.level === l ? 'on' : ''}" data-a="level" data-v="${l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div>
       <div class="stackb play">${saved ? '<button class="btn go" data-a="resume">Continue your duel</button>' : ''}<button class="btn ${saved ? '' : 'go'}" data-a="start">New duel</button></div><div class="stackb"><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="names">Card names</button></div>

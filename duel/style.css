@@ -34,7 +34,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .home a { color: var(--sub); text-decoration: none; display: inline-block; min-height: 40px; line-height: 40px; }
 .hero { display: block; width: 100%; aspect-ratio: 1.9; object-fit: cover; border-radius: 16px; }
 .home h1 { font-size: 37px; line-height: 1.05; margin: 16px 0 6px; letter-spacing: -.01em; }
-.home h2 { font-size: 17px; margin: 22px 0 8px; }
+.home h2 { font-size: 17px; margin: 22px 0 8px; } .home h3 { font-size: 14px; color: var(--sub); margin: 14px 0 8px; }
 .home p { color: var(--sub); }
 .decks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .deck { background: var(--panel); border-radius: 13px; overflow: hidden; box-shadow: inset 0 0 0 2px var(--rail); }

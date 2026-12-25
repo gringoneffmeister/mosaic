@@ -328,6 +328,31 @@
       smokemask: 1, debtengine: 1, candlerack: 1, foolshood: 1, crackeddiamond: 1, barbedquiver: 1, winterstone: 1, tumblingmoon: 1, sunloop: 1, bluecharm: 1, redcharm: 1, frostengine: 1,
       borrowed: 1, recast: 1, splitflame: 1, hotanswer: 1, ruststorm: 1, rockrain: 1, sackcity: 1, glacierbreak: 1, groundshaker: 1, forgehammer: 1, skyfire: 3, duneefreet: 2 } },
     patrol: { name: 'Dawn Patrol', cols: 'W', blurb: 'Small, fast white creatures under a banner', list: { meadow: 17, borderfort: 1, quarry: 1, forge: 2, pridecub: 4, whitehand: 4, oathknight: 4, stormkite: 3, dawnwarden: 2, streetpreacher: 2, disarm: 4, banner: 4, unmake: 2, landtithe: 2, scorchedmap: 1, scales: 1, greatcrusade: 1, brightanswer: 1, banish: 1, palecharm: 1, orchid: 1, sunloop: 1 } },
+    keep: { name: 'Angel Keep', cols: 'W', blurb: 'Hold the walls, then win from the sky', list: {
+      meadow: 20, borderfort: 1, quarry: 1, forge: 2,
+      dawnwarden: 4, stormkite: 4, streetpreacher: 3, goldenavatar: 1, relicdigger: 1,
+      disarm: 4, banish: 2, dayofruin: 2, longditch: 3, unmake: 2, landtithe: 2, scorchedmap: 1, lifethread: 1, scales: 1, brightanswer: 1, thankoffering: 1,
+      palecharm: 1, orchid: 1, sunloop: 1 } },
+    tower: { name: 'Glass Tower', cols: 'U', blurb: 'Say no, draw cards, send in the djinns', list: {
+      shoal: 21, archive: 1, driftingisle: 1, quarry: 1,
+      deepdjinn: 4, duneefreet: 4, oldman: 2, mirrortwin: 2, hourwalker: 1,
+      unspeak: 4, siphon: 3, ironrefusal: 1, insight: 3, mindspike: 3, puppet: 2, eldermemory: 1, stolenhour: 1, floodthought: 1, turnedsky: 1,
+      bluecharm: 1, orchid: 1, sunloop: 1 } },
+    grave: { name: 'Midnight Mass', cols: 'B', blurb: 'Dark bargains, black knights, empty hands', list: {
+      fen: 21, quarry: 1, bonevalley: 1,
+      blackhand: 4, graveknight: 4, mindwraith: 4, sandtyrant: 3, cryptbaron: 2, courtknife: 1,
+      bargain: 4, dread: 4, choir: 2, drinkdeep: 2, blackmoon: 1, swallowed: 1, counsel: 1, emptymind: 1,
+      blackcharm: 1, orchid: 1, sunloop: 1 } },
+    goblins: { name: 'Goblin Bonfire', cols: 'R', blurb: 'Goblins first, then fire to the face', list: {
+      crag: 19, forge: 2, quarry: 1,
+      goblinchief: 4, sparkrunner: 4, emberwyrm: 2, ironram: 2,
+      skyfire: 4, leapingfire: 4, scald: 4, throwgoblin: 2, burntoash: 3, forgehammer: 2, sackcity: 2, rockrain: 1, spinfate: 1,
+      redcharm: 1, orchid: 1, sunloop: 1 } },
+    oldwood: { name: 'Old Wood', cols: 'G', blurb: 'Elves for mana, then enormous beasts', list: {
+      grove: 20, forge: 1,
+      woodelf: 4, brightfinch: 4, forestguide: 4, greendjinn: 4, forestheart: 3, greatworm: 4, stonerooster: 2, oldwillow: 2,
+      suddengrowth: 4, redrage: 1, secondspring: 1, whisperingshelves: 2, beastcall: 1,
+      greencharm: 1, orchid: 1, sunloop: 1 } },
     dragons: { name: 'Court of Dragons', cols: 'WUBRG', blurb: 'All five colors, all the legends', list: {
       brasscity: 4, greenlagoon: 4, grassyvale: 4, saltmeadow: 2, redmesa: 2, rotwood: 2, burntgrove: 1, drownedfen: 1, grove: 2, meadow: 1, shoal: 1, highcourt: 1, meltingtrail: 1,
       oldking: 1, runedragon: 1, courtdragon: 1, plainsdragon: 1, fangdragon: 1, blacksword: 1, umberronin: 1, captivequeen: 1, quietabbot: 1, kindhippo: 1, dreamkeeper: 1, swampregent: 1,
