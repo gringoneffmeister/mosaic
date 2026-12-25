@@ -26,6 +26,8 @@
   /* ---------- bits of markup ---------- */
   const COLN = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', C: 'colorless', A: 'artifact-only' };
   const pip = (c, t = '') => `<i class="pip ${COLN[c] ? 'p' + c : 'pn'}">${COLN[c] ? t : c}</i>`;
+  const TAP = '<svg class="tapi" viewBox="0 0 24 24" role="img" aria-label="tap"><circle cx="12" cy="12" r="11.5"/><path d="M6.4 16.2A6.2 6.2 0 1 1 16.6 8.6"/><path class="hd" d="M20.4 5.6l-.8 8-6.8-4.6z"/></svg>';
+  const body = d => d.text.replace(/^((?:[\dXWUBRG]+, )?)tap(?=[^.:\n]*:)/gim, (m, a) => a + TAP); // tap as a cost is a symbol, tap as an effect stays a word
   const cost = d => (d.t === 'land' ? '' : [...d.cost].map(c => pip(c)).join(''));
   const key = d => { const c = d.t === 'land' ? (d.mana || 'C').replace(/^C(?=.)/, '')[0] : d.col[0] || 'C'; return `--k:var(--${c})`; };
   const pic = d => `<img src="../duel/art/${d.pic || d.id}.jpg" alt="" draggable="false">`;
@@ -239,7 +241,7 @@
     return [`Play anything now? (${when})`, b('Skip this turn', 'through') + b(g.step === 'end' ? 'Nothing' : 'Carry on', 'pass', 1)];
   }
   const hcard = (d, more = '', cls = '') => `<button class="hc ${cls}" style="${key(d)}" ${more}><b>${d.name}</b>${pic(d)}<span>${d.t === 'land' ? landPip(d) : cost(d)}</span></button>`;
-  const big = d => `<div class="hc can" style="${key(d)}"><b>${d.name}</b>${pic(d)}<p>${d.text}</p></div>`;
+  const big = d => `<div class="hc can" style="${key(d)}"><b>${d.name}</b>${pic(d)}<p>${body(d)}</p></div>`;
   function draw() {
     if (!g) return;
     const opts = !busy && g.pend && g.pend.p === ME ? E.options(g, ME) : [], can = new Set(opts.filter(o => o.id !== undefined).map(o => o.id));
@@ -269,7 +271,7 @@
   function sheet(html) { veil.innerHTML = `<div class="sheet" role="dialog">${html}</div>`; veil.hidden = false; veil.classList.remove('low'); }
   function small(html) { sheet(html); veil.classList.add('low'); }
   function close() { veil.hidden = true; veil.innerHTML = ''; }
-  const face = (d, m) => `<div class="zoom" style="${key(d)}"><div class="zh">${d.name}<span>${d.t === 'land' ? landPip(d) : cost(d)}</span></div>${pic(d)}<div class="zt">${d.t === 'land' && d.basic ? 'Basic land' : KIND[d.t]}${d.sub ? ' · ' + d.sub : ''}${d.t === 'creature' ? `<span>${m ? E.pow(g, m) + ' / ' + E.tou(g, m) : d.copy ? '' : d.dyn ? '★ / ★' : (d.p + (d.ctr || 0)) + ' / ' + (d.th + (d.ctr || 0))}</span>` : ''}</div><div class="zr">${d.text}</div></div>`;
+  const face = (d, m) => `<div class="zoom" style="${key(d)}"><div class="zh">${d.name}<span>${d.t === 'land' ? landPip(d) : cost(d)}</span></div>${pic(d)}<div class="zt">${d.t === 'land' && d.basic ? 'Basic land' : KIND[d.t]}${d.sub ? ' · ' + d.sub : ''}${d.t === 'creature' ? `<span>${m ? E.pow(g, m) + ' / ' + E.tou(g, m) : d.copy ? '' : d.dyn ? '★ / ★' : (d.p + (d.ctr || 0)) + ' / ' + (d.th + (d.ctr || 0))}</span>` : ''}</div><div class="zr">${body(d)}</div></div>`;
   let sx = 1;
   const xrow = o => `<div class="xrow"><button data-a="x" data-v="-1">−</button><span>X = ${sx}</span><button data-a="x" data-v="1">+</button></div>`;
   let redo = null; // redraws the open sheet after X changes
@@ -338,7 +340,7 @@
   const RULES = `<div class="rules"><h3>How to play</h3>
     <h4>The goal</h4><p>Both start at 20 life. Take the computer to zero. You also win if it has to draw and has no cards left.</p>
     <h4>Your turn</h4><p>Your cards untap and you draw one. Then your main phase: play one land, and cast what you can afford. Then attack. Then a second main phase, if you still have something to play.</p>
-    <h4>Mana</h4><p>Lands make mana. The circles on a card are its cost: a colored circle needs that color, a number takes any. Your lands are tapped for you when you cast. To choose yourself, tap the land first.</p><p><b>Mana burn:</b> mana you make and don't spend by the end of the phase costs you that much life.</p>
+    <h4>Mana</h4><p>Lands make mana. The circles on a card are its cost: a colored circle needs that color, a number takes any. Your lands are tapped for you when you cast. To choose yourself, tap the land first.</p><p>${TAP} before a colon means: turn this card sideways to use it. It untaps at the start of your next turn.</p><p><b>Mana burn:</b> mana you make and don't spend by the end of the phase costs you that much life.</p>
     <h4>Creatures</h4><p>The numbers are strength / toughness. A creature can't attack the turn it arrives. Attacking taps it, so it can't block on the computer's turn. Damage goes away at the end of the turn.</p>
     <h4>Combat</h4><p>The attacker picks attackers, the defender picks blockers. Unblocked creatures hit the player. Blocked ones fight. Only fliers block fliers. First strike hits first. A tapped blocker deals no damage.</p>
     <h4>Responding</h4><p>Instants can be played at any time, even on top of another spell. The last one played happens first. The game stops and asks whenever you hold something you could use.</p>
