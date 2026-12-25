@@ -157,6 +157,11 @@ for (const [d, m] of [['grove', 'G'], ['drownedfen', 'UB'], ['smokingisle', 'UR'
 { const s = table(), r = put(s, 'relicdigger', 0), id = card(s, 'ironram', 0); s.pl[0].gy.push(id); s.pl[0].pool.W = 2; use(s, r, { k: 'gy', id }); eq(s.pl[0].hand, [id]); }
 { const s = table(), g = put(s, 'goldenavatar', 0); use(s, g); E.hurt(s, put(s, 'sandtyrant', 1), B(g), 5); eq([g.dmg, s.pl[0].life], [0, 15]); E.destroy(s, g.i); eq(s.pl[0].life, 7, 'half, rounded up'); }
 { const s = table({ active: 1 }); put(s, 'landtithe', 0); put(s, 'fen', 1); lib(s, 'meadow', 0); while (s.pend.type !== 'choose') E.act(s, s.pend.p, s.pend.type === 'attack' ? { a: 'attack', ids: [] } : { a: 'pass' }); eq([s.pend.p, s.pend.n], [0, 3]); pick(s, ...s.pend.opts.slice(0, 3)); eq(s.pl[0].hand.length, 3); }
+{ // two Land Tithes in one upkeep never hand over the same land twice
+  const s = table({ active: 1 }); put(s, 'landtithe', 0); put(s, 'landtithe', 0); for (let k = 0; k < 5; k++) put(s, 'fen', 1); for (let k = 0; k < 4; k++) lib(s, 'meadow', 0);
+  const step = () => E.act(s, s.pend.p, s.pend.type === 'attack' ? { a: 'attack', ids: [] } : s.pend.type === 'choose' ? { a: 'choose', ids: s.pend.opts.slice(0, s.pend.n) } : { a: 'pass' });
+  let asked = 0, guard = 0; while (asked < 2 && guard++ < 60) { if (s.pend.type === 'choose' && s.pend.op === 'tutor') asked++; step(); }
+  const h = s.pl[0].hand; eq([asked, new Set(h).size], [2, h.length], 'two tithes'); }
 { const s = table(), a = put(s, 'sandtyrant', 0); cast(s, 'lifethread', 0, B(a)); fight(s, [a]); eq([s.pl[0].life, s.pl[1].life], [25, 15]); }
 { const s = table(), id = lib(s, 'doomdial', 0); cast(s, 'brightanswer', 0); pick(s, id); eq(s.pl[0].lib[0], id); }
 { const s = table(), a = put(s, 'sandtyrant', 0); drain(s); both(s); E.act(s, 0, { a: 'attack', ids: [a.i] }); E.act(s, 0, { a: 'pass' }); cast(s, 'banish', 1, B(a)); eq([alive(s, a), s.pl[1].life], [false, 25]); }
@@ -274,11 +279,28 @@ for (const [d, m] of [['grove', 'G'], ['drownedfen', 'UB'], ['smokingisle', 'UR'
 
 { const s = table(), a = put(s, 'pridecub', 0), b = put(s, 'dawnwarden', 0); for (let k = 0; k < 2; k++) E.ask(s, { p: 0, zone: 'bf', opts: [a.i, b.i], n: 1, op: 'sacrifice' }); s.pend = null; E.run(s); pick(s, a.i); eq(s.pend.opts, [b.i], 'a queued question drops what has already left'); }
 
+/* building a deck */
+const BD = require('./build.js');
+for (const [k, d] of Object.entries(E.DECKS)) eq(BD.ready(d.list), true, k + ' is a legal deck');
+for (const id of BD.ONE) eq(!!E.C[id], true, id);
+eq([BD.limit('skyfire'), BD.limit('orchid'), BD.limit('meadow')], [4, 1, 100]);
+for (const cs of [[], ['W'], ['U'], ['B'], ['R'], ['G'], ['R', 'G'], ['W', 'U', 'B'], ['W', 'U', 'B', 'R', 'G']]) { const l = BD.finish({}, cs), a = BD.advice(l); eq([BD.size(l), BD.ready(l), !!a.lands, !!a.c], [60, true, false, false], 'finished ' + cs); }
+{ const l = BD.finish({ skyfire: 4, groveape: 3 }); eq([l.skyfire, l.groveape >= 3, BD.ready(l)], [4, true, true]); eq(BD.finish({ meadow: 70 }), { meadow: 70 }); }
+{ const nm = id => [E.C[id].name], d = { name: 'Test', list: E.DECKS.patrol.list }, r = BD.fromText(BD.toText(d, id => nm(id)[0]), nm); eq([r.name, r.list, r.bad, r.cut], ['Test', d.list, [], 0]); }
+{ const r = BD.fromText('Deck: <b>x\n9 skyfire\n2x Midnight Orchid\nMeadow\n3 Nope\n__proto__\n', id => [E.C[id].name]); eq([r.name, r.list, r.bad, r.cut], ['bx', { skyfire: 4, orchid: 1, meadow: 1 }, ['3 Nope', '__proto__'], 6]); }
+eq(BD.clean({ skyfire: 9, constructor: 2, soldier: 1, meadow: -1, fen: 1.5 }), { skyfire: 4 });
+const anyDeck = n => { // any legal pile of cards: four of everything can meet anything
+  const dice = { rng: n * 31 + 5 }, R = k => E.rand(dice, k), out = {}, spells = BD.POOL.filter(d => d.t !== 'land'), odd = BD.POOL.filter(d => d.t === 'land' && !d.basic); let k = 0;
+  while (k < 34) { const d = spells[R(spells.length)], m = Math.min(BD.limit(d.id) - (out[d.id] || 0), 1 + R(4), 34 - k); if (m > 0) { out[d.id] = (out[d.id] || 0) + m; k += m; } }
+  while (k < 44) { const d = odd[R(odd.length)], m = Math.min(BD.limit(d.id) - (out[d.id] || 0), 1 + R(3), 44 - k); if (m > 0) { out[d.id] = (out[d.id] || 0) + m; k += m; } }
+  const cs = BD.cols(out).slice(0, 3); for (let i = 0; k < 60; i++, k++) { const id = BD.POOL.find(d => d.basic && d.mana === (cs[i % cs.length] || 'W')).id; out[id] = (out[id] || 0) + 1; }
+  return { list: out };
+};
 /* random games over every pair of decks: 120 cards accounted for after every single move */
 const games = +process.argv[2] || 150, from = +process.argv[3] || 0, D = Object.keys(E.DECKS);
 let ended = 0; const seenCards = new Set();
 for (let g = from; g < from + games; g++) {
-  const s = E.newGame({ seed: g * 7919 + 1, decks: [D[g % 7], D[(g + 1 + (g / 7 | 0)) % 7]], first: (g >> 1) % 2 }), dice = { rng: g }, R = n => E.rand(dice, n), one = a => a[R(a.length)];
+  const s = E.newGame({ seed: g * 7919 + 1, decks: g % 2 ? [anyDeck(g), anyDeck(g + 1e6)] : [D[g % D.length], D[(g + 1 + (g / D.length | 0)) % D.length]], first: (g >> 1) % 2 }), dice = { rng: g }, R = n => E.rand(dice, n), one = a => a[R(a.length)];
   let last = '';
   try {
     for (let k = 0; s.over === null && k < 8000; k++) {

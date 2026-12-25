@@ -504,13 +504,14 @@
       // Things may have moved since the question was queued.
       if (a.zone === 'bf' && a.opts) { a.opts = a.opts.filter(i => perm(s, i)); a.n = Math.min(a.n, a.opts.length); }
       if (a.zone === 'hand') { a.opts = a.opts.filter(id => s.pl[a.p].hand.includes(id)); a.n = Math.min(a.n, a.opts.length); }
+      if (['tutor', 'totop', 'fetch'].includes(a.op)) { a.opts = a.opts.filter(id => s.pl[a.p].lib.includes(id)); a.n = Math.min(a.n, a.opts.length); }
       if (a.type === 'aim') { a.targets = a.targets.filter(t => (t.k === 'bf' ? perm(s, t.i) : t.k === 'st' ? s.stack.some(x => x.i === t.i) : true)); if (!a.targets.length) return; } else if (a.type !== 'pay' && !a.opts.length) { if (['toll', 'recast', 'pit', 'feed12'].includes(a.op)) ANSWER[a.op](s, a, []); return; }
       s.pend = Object.assign({ type: 'choose' }, a);
     },
     step: (s, q) => go(s, q.step),
     chain: (s, q) => { const P = s.pl[q.p]; if (!P.hand.length) return mill(s, q.p, 1); ask(s, { p: q.p, zone: 'hand', late: true, n: 1, why: 'Chains of the Miser: discard a card before you draw.', op: 'discard' }); enq(s, { op: 'draw1', p: q.p }); },
     draw1: (s, q) => { draw1(s, q.p); say(s, q.p, 'draws a card'); },
-    shelf: (s, q) => { const P = s.pl[q.p], opts = P.drawn.filter(id => P.hand.includes(id)); ask(s, { p: q.p, zone: 'hand', opts, n: Math.min(2, opts.length), why: 'Whispering Shelves: pick two of the cards you drew. Each goes back, unless you pay 4 life for it.', op: 'shelf' }); },
+    shelf: (s, q) => { const P = s.pl[q.p], opts = [...new Set(P.drawn)].filter(id => P.hand.includes(id)); ask(s, { p: q.p, zone: 'hand', opts, n: Math.min(2, opts.length), why: 'Whispering Shelves: pick two of the cards you drew. Each goes back, unless you pay 4 life for it.', op: 'shelf' }); },
     trail: (s, q) => { const opts = s.pl[q.p].hand.filter(id => !['instant', 'sorcery', 'aura'].includes(def(s, id).t)); if (!opts.length) { if (q.no < 1) enq(s, { op: 'trail', p: 1 - q.p, no: q.no + 1 }); return; } ask(s, { p: q.p, zone: 'hand', opts, n: 1, min: 0, why: 'Everybody In: put a card into play, or stop.', op: 'evin', no: q.no }); },
     deep: (s, q) => { const P = s.pl[q.p]; askPay(s, { p: q.p, life: 1, cost: '', show: P.lib.slice(0, 5), why: 'Deep Reading: pay 1 life to put these on the bottom and see the next five? Otherwise these go on top.', op: 'deep' }); },
     vigil: (s, q) => { const opts = mine(s, q.p).filter(m => isCr(m) && !isArt(m) && !has(s, m, 'shroud') && !(m.d.pro === 'B')).map(m => m.i); if (opts.length) ask(s, { p: q.p, zone: 'bf', opts, n: 1, why: 'The Hungry Dark: which of your creatures does it take?', op: 'swallow' }); },
@@ -720,7 +721,7 @@
     const s = { rng: o.seed | 0, cards: [], pl: [], bf: [], stack: [], q: [], ins: 0, extra: [], later: [], holds: [], held: [], atk: [], blk: {}, order: {}, blocked: [], stone: [], hour: [], died: 0, tide: 0, peace: false, next: 1, turn: 1, active: o.first || 0, step: null, prio: 0, passes: 0, pend: null, over: null, log: [], logn: 0 };
     for (const p of [0, 1]) {
       const lib = [];
-      for (const [d, n] of Object.entries(DECKS[o.decks[p]].list)) for (let k = 0; k < n; k++) { lib.push(s.cards.length); s.cards.push({ d, o: p }); }
+      for (const [d, n] of Object.entries((typeof o.decks[p] === 'string' ? DECKS[o.decks[p]] : o.decks[p]).list)) for (let k = 0; k < n; k++) { lib.push(s.cards.length); s.cards.push({ d, o: p }); }
       s.pl.push({ life: 20, lib, hand: [], gy: [], ex: [], aside: [], drawn: [], pool: empty(), lands: 0, siphon: 0, ward: 0, bleed: false, decked: false });
       const P = s.pl[p], deal = () => { shuffle(s, P.lib); P.hand = P.lib.splice(0, 7); };
       deal();
