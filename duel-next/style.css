@@ -14,8 +14,17 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .pW { background: var(--W); } .pU { background: var(--U); } .pB { background: var(--B); } .pR { background: var(--R); } .pG { background: var(--G); } .pA { background: var(--A); } .pC, .pn { background: var(--C); }
 .pip { overflow: hidden; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; line-height: 1.44; }
 .zr .pip, .reveal p .pip, h3 .pip, .ask .pip { margin: 0 1px; font-size: .84em; }
+/* Mana symbols: sun, drop, skull, flame, tree. Black is near-black with a light rim, so it still shows on the dark table. */
+:root { --iW: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%235a4306'%3E%3Ccircle cx='12' cy='12' r='4.6'/%3E%3Cg stroke='%235a4306' stroke-width='2.3' stroke-linecap='round'%3E%3Cpath d='M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"); --iU: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2306253f' d='M12 2.2c3.6 5 6.6 8.500 6.600 12.300a6.600 6.600 0 0 1-13.200 0C5.400 10.700 8.400 7.200 12 2.200z'/%3E%3C/svg%3E"); --iB: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ece6da' fill-rule='evenodd' d='M12 2.500c-5.200 0-8.700 3.600-8.700 8.200 0 3 1.500 4.900 3.700 6.100v4.200h10v-4.200c2.200-1.200 3.700-3.100 3.700-6.100 0-4.600-3.500-8.200-8.700-8.200zM8.400 8.700a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5zM15.600 8.700a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5zM12 14.200l1.500 2.800h-3z'/%3E%3C/svg%3E"); --iR: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23430c02' d='M12.800 1.800c.6 4.200 6.200 6.600 6.200 12.600 0 4.300-3.100 7.400-7 7.400s-7-3-7-7.100c0-3.200 1.800-5 2.900-7.300.9 1 1.400 1.900 1.600 3.100 2.100-2.200 3.300-5 3.300-8.700z'/%3E%3C/svg%3E"); --iG: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230c2f0a' d='M12 1.800l5.400 6.700h-2.500l4.100 5h-2.700l3.700 4.700h-6.300v4h-3.400v-4H4l3.700-4.700H5l4.100-5H6.600z'/%3E%3C/svg%3E"); }
+.pip { --B: #2b2530; }
+.pip.pW { background: var(--W) var(--iW) center/78% no-repeat; }
+.pip.pU { background: var(--U) var(--iU) center/78% no-repeat; }
+.pip.pB { background: var(--B) var(--iB) center/78% no-repeat; }
+.pip.pR { background: var(--R) var(--iR) center/78% no-repeat; }
+.pip.pG { background: var(--G) var(--iG) center/78% no-repeat; }
+.pip.pB, .pip.split.hasB { box-shadow: inset 0 0 0 1.5px #b9aec4; }
+.pip.split { background: var(--ia) 12% 14%/46% no-repeat, var(--ib) 88% 86%/46% no-repeat, linear-gradient(135deg, var(--a) 50%, var(--b) 50%); }
 .tapi { width: 1.2em; height: 1.2em; vertical-align: -.24em; } .tapi circle { fill: #b9b2a2; stroke: #0006; } .tapi path { fill: none; stroke: #1c1712; stroke-width: 2.8; stroke-linecap: round; } .tapi .hd { fill: #1c1712; stroke: none; }
-.pip.split { background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); }
 
 .pip.any { background: conic-gradient(var(--a) 25%, var(--b) 0 50%, var(--c) 0 75%, var(--d) 0); }
 .file { display: block; line-height: 32px; cursor: pointer; } .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }

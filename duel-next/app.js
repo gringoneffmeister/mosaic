@@ -35,7 +35,7 @@
   const key = d => { const c = d.t === 'land' ? (d.mana || 'C').replace(/^C(?=.)/, '')[0] : d.col[0] || 'C'; return `--k:var(--${c})`; };
   const pic = d => `<img src="../duel/art/${d.pic || d.id}.jpg" alt="" draggable="false">`;
   const KIND = { land: 'Land', creature: 'Creature', artifact: 'Artifact', enchant: 'Enchantment', aura: 'Enchantment on a creature', instant: 'Instant · any time', sorcery: 'Sorcery · your main phase' };
-  const landPip = d => (!d.mana ? '' : d.mana.length > 2 ? `<i class="pip any" style="--a:var(--${d.mana[0]});--b:var(--${d.mana[1]});--c:var(--${d.mana[2]});--d:var(--${d.mana[3] || d.mana[0]})"></i>` : d.mana.length > 1 ? `<i class="pip split" style="--a:var(--${d.mana[0]});--b:var(--${d.mana[1]})"></i>` : pip(d.mana));
+  const landPip = d => (!d.mana ? '' : d.mana.length > 2 ? `<i class="pip any" style="--a:var(--${d.mana[0]});--b:var(--${d.mana[1]});--c:var(--${d.mana[2]});--d:var(--${d.mana[3] || d.mana[0]})"></i>` : d.mana.length > 1 ? `<i class="pip split ${d.mana.includes('B') ? 'hasB' : ''}" style="--a:var(--${d.mana[0]});--b:var(--${d.mana[1]});--ia:var(--i${d.mana[0]});--ib:var(--i${d.mana[1]})"></i>` : pip(d.mana));
   const cardName = t => (t.k === 'pl' ? (t.p === ME ? 'you' : 'the computer') : t.k === 'gy' ? E.def(g, t.id).name : t.k === 'st' ? (g.stack.find(x => x.i === t.i) || { d: {} }).d.name : (t.i !== undefined && E.perm(g, t.i) ? (E.perm(g, t.i).ctl === ME ? 'your ' : '') + E.perm(g, t.i).d.name : ''));
 
   /* ---------- home ---------- */
@@ -343,7 +343,7 @@
   const RULES = `<div class="rules"><h3>How to play</h3>
     <h4>The goal</h4><p>Both start at 20 life. Take the computer to zero. You also win if it has to draw and has no cards left.</p>
     <h4>Your turn</h4><p>Your cards untap and you draw one. Then your main phase: play one land, and cast what you can afford. Then attack. Then a second main phase, if you still have something to play.</p>
-    <h4>Mana</h4><p>Lands make mana. The circles on a card are its cost: a colored circle needs that color, a number takes any. Your lands are tapped for you when you cast. To choose yourself, tap the land first.</p><p>${TAP} before a colon means: turn this card sideways to use it. It untaps at the start of your next turn.</p><p><b>Mana burn:</b> mana you make and don't spend by the end of the phase costs you that much life.</p>
+    <h4>Mana</h4><p>Lands make mana. The circles on a card are its cost: a colored circle needs that color, a number takes any. ${[...'WUBRG'].map(c => `${pip(c)} ${COLN[c].toLowerCase()}`).join(', ')}. Your lands are tapped for you when you cast. To choose yourself, tap the land first.</p><p>${TAP} before a colon means: turn this card sideways to use it. It untaps at the start of your next turn.</p><p><b>Mana burn:</b> mana you make and don't spend by the end of the phase costs you that much life.</p>
     <h4>Creatures</h4><p>The numbers are strength / toughness. A creature can't attack the turn it arrives. Attacking taps it, so it can't block on the computer's turn. Damage goes away at the end of the turn.</p>
     <h4>Combat</h4><p>The attacker picks attackers, the defender picks blockers. Unblocked creatures hit the player. Blocked ones fight. Only fliers block fliers. First strike hits first. A tapped blocker deals no damage.</p>
     <h4>Responding</h4><p>Instants can be played at any time, even on top of another spell. The last one played happens first. The game stops and asks whenever you hold something you could use.</p>
