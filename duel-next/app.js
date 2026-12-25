@@ -27,7 +27,10 @@
   const COLN = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', C: 'colorless', A: 'artifact-only' };
   const pip = (c, t = '') => `<i class="pip ${COLN[c] ? 'p' + c : 'pn'}">${COLN[c] ? t : c}</i>`;
   const TAP = '<svg class="tapi" viewBox="0 0 24 24" role="img" aria-label="tap"><circle cx="12" cy="12" r="11.5"/><path d="M6.4 16.2A6.2 6.2 0 1 1 16.6 8.6"/><path class="hd" d="M20.4 5.6l-.8 8-6.8-4.6z"/></svg>';
-  const body = d => d.text.replace(/^((?:[\dXWUBRG]+, )?)tap(?=[^.:\n]*:)/gim, (m, a) => a + TAP); // tap as a cost is a symbol, tap as an effect stays a word
+  // Mana as circles: color letters, a cost that opens a line, and "pay 3" (but not "pay 3 life", and not X when it is just a number).
+  const pips = t => [...t.matchAll(/\d+|[A-Z]/g)].map(m => pip(m[0])).join('');
+  const mana = t => t.replace(/\b\d*[WUBRG]+\b|^(?:\d+|X)(?=[,:])|(\bpays? )(\d+|X)\b(?! life)(?:(, and )(\d+)(?= more))?|(\bcosts )(\d+)(?= more)/gm, (m, a, n, b, k, c, x) => (a ? a + pips(n) + (b ? b + pips(k) : '') : c ? c + pips(x) : pips(m)));
+  const body = d => mana(d.text.replace(/^((?:[\dXWUBRG]+, )?)tap(?=[^.:\n]*:)/gim, '$1\u0001')).replace(/\u0001/g, TAP); // tap as a cost is a symbol, tap as an effect stays a word
   const cost = d => (d.t === 'land' ? '' : [...d.cost].map(c => pip(c)).join(''));
   const key = d => { const c = d.t === 'land' ? (d.mana || 'C').replace(/^C(?=.)/, '')[0] : d.col[0] || 'C'; return `--k:var(--${c})`; };
   const pic = d => `<img src="../duel/art/${d.pic || d.id}.jpg" alt="" draggable="false">`;
@@ -231,7 +234,7 @@
     if (q.type === 'attack') { ui.atk = ui.atk || E.attackers(g).filter(m => m.d.must).map(m => m.i); const n = ui.atk.length, sum = ui.atk.reduce((a, i) => a + E.pow(g, E.perm(g, i)), 0);
       return [n ? `Attacking for ${sum}.` : 'Tap or drag up the creatures that attack.', (n ? '' : b('All of them', 'all')) + b(n ? `Attack with ${n}` : 'No attack', 'attack', 1)]; }
     if (q.type === 'block') { ui.blk = ui.blk || {}; return [ui.sel !== null ? `Tap the attacker ${E.perm(g, ui.sel).d.name} should block.` : forecast({ a: 'block', map: ui.blk }), (Object.keys(ui.blk).length ? b('Clear', 'clear') : '') + b(Object.keys(ui.blk).length ? 'Confirm blocks' : 'No blocks', 'block', 1)]; }
-    if (q.type !== 'act') return [tr(q.why) || '', b('Choose', 'choose', 1)];
+    if (q.type !== 'act') return [mana(tr(q.why) || ''), b('Choose', 'choose', 1)];
     if (g.stack.length) return ['Respond? Drag a gold card up, or let it happen.', b('Allow all turn', 'through') + b('Let it happen', 'pass', 1)];
     const undo = ui.undo.length ? '<button class="btn undo" data-a="undo">Undo</button>' : '', pool = Object.values(g.pl[ME].pool).reduce((a, n) => a + n, 0), warn = g.pl[ME].bleed ? 'Tap your life total to turn life into mana.' : pool ? `Unused mana burns you for ${pool} when you move on.` : '';
     if (g.active === ME && g.step === 'upkeep') return ['Start of your turn: use something before you draw?', b('Go on', 'pass', 1)];
@@ -309,12 +312,12 @@
     const num = o => { const k = picks.indexOf(o); return k >= 0 ? `<i>${k + 1}</i>` : ''; };
     const cells = q.zone === 'color' ? opts.map(o => `<button class="pk col ${picks.includes(o) ? 'on' : ''}" data-a="pick" data-i="${o}">${pip(o)}<b>${COLN[o]}</b></button>`) : opts.map(o => cardBtn(d(o), 'pick', o, num(o), picks.includes(o) ? 'on' : ''));
     const rest = (q.show || []).filter(o => !opts.includes(o)).map(o => cardBtn(d(o), 'peek', o, '', 'off'));
-    sheet(`<h3>${ord ? `${E.perm(g, q.atk).d.name} is blocked by ${n}. Which takes damage first?` : tr(q.why)}</h3><div class="picks">${cells.concat(rest).join('')}</div>
+    sheet(`<h3>${ord ? `${E.perm(g, q.atk).d.name} is blocked by ${n}. Which takes damage first?` : mana(tr(q.why))}</h3><div class="picks">${cells.concat(rest).join('')}</div>
       <button class="btn go" data-a="picked" ${left >= min ? '' : 'disabled'}>${left < min ? `Pick ${min - left} more` : left || !n ? 'Done' : 'None'}</button><button class="btn" data-a="close">Look at the table</button>`);
   }
   function payer() {
     const q = g.pend, k = q.cost ? (q.cost === 'X' ? pip(String(q.x)) : [...q.cost].filter(c => c !== '0').map(c => pip(c)).join('')) : q.life ? `${q.life} life` : '';
-    small(`<h3>${tr(q.why)}</h3>${q.show ? `<div class="picks few">${q.show.map(id => cardBtn(E.def(g, id), 'peek', id)).join('')}</div>` : ''}<div class="btns"><button class="btn" data-a="paid" data-v="">No</button><button class="btn go" data-a="paid" data-v="1">${k ? `Pay ${k}` : 'Yes'}</button></div>`);
+    small(`<h3>${mana(tr(q.why))}</h3>${q.show ? `<div class="picks few">${q.show.map(id => cardBtn(E.def(g, id), 'peek', id)).join('')}</div>` : ''}<div class="btns"><button class="btn" data-a="paid" data-v="">No</button><button class="btn go" data-a="paid" data-v="1">${k ? `Pay ${k}` : 'Yes'}</button></div>`);
   }
   function shelves() { // one question for the whole draw: tap what goes back, the rest is kept
     const q = g.pend, n = q.n, keep = n - picks.length, price = keep * 4, ok = price < g.pl[ME].life;

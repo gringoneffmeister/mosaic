@@ -12,7 +12,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .btn:disabled { opacity: .4; }
 .pip { display: inline-block; width: 1.15em; height: 1.15em; border-radius: 50%; font: 700 .8em/1.45 Georgia, serif; text-align: center; color: #1c1712; box-shadow: inset 0 0 0 1.5px #0006; vertical-align: -.2em; margin-left: 2px; font-variant-numeric: lining-nums; }
 .pW { background: var(--W); } .pU { background: var(--U); } .pB { background: var(--B); } .pR { background: var(--R); } .pG { background: var(--G); } .pA { background: var(--A); } .pC, .pn { background: var(--C); }
-.pip { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; line-height: 1.44; }
+.pip { overflow: hidden; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; line-height: 1.44; }
+.zr .pip, .reveal p .pip, h3 .pip, .ask .pip { margin: 0 1px; font-size: .84em; }
 .tapi { width: 1.2em; height: 1.2em; vertical-align: -.24em; } .tapi circle { fill: #b9b2a2; stroke: #0006; } .tapi path { fill: none; stroke: #1c1712; stroke-width: 2.8; stroke-linecap: round; } .tapi .hd { fill: #1c1712; stroke: none; }
 .pip.split { background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); }
 
