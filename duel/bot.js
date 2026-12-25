@@ -50,7 +50,7 @@
   function side(s, p) {
     const P = s.pl[p], cards = P.hand.length + P.aside.length;
     let pool = 0; for (const c in P.pool) pool += P.pool[c];
-    let v = 8 * Math.sqrt(Math.max(0, P.life - pool)), lands = 0;
+    let v = 8 * Math.sqrt(Math.max(0, P.life - (s.modern ? 0 : pool))), lands = 0;
     for (const l of s.later) if (l.op === 'draw' && l.p === p) v += 5 * l.k; else if (l.op === 'night') v += 0.5 * s.pl[p].gy.reduce((a, id) => a + (E.def(s, id).t === 'creature' ? 6 : 0), 0);
     for (const m of s.bf) if (m.ctl === p) { v += worth(s, m); if (m.d.t === 'land' && ++lands > 6) v -= 2.5; }
     return v + 5 * Math.min(7, cards) + 0.3 * Math.max(0, cards - 7) + Math.min(4, P.siphon) + 14 * s.extra.filter(x => x === p).length;
@@ -76,6 +76,7 @@
       case 'copy': { const b = by(i => -w(i))[0], me = E.perm(s, q.arg); return q.min === 0 && me && w(b) <= worth(s, me) + 1 ? [] : [b]; }
       case 'sacrifice': return by(i => w(i) - (E.perm(s, i).tapped ? 0.1 : 0)).slice(0, q.n);
       case 'toll': case 'pit': case 'swallow': case 'preach': case 'greenwalk': return by(w).slice(0, 1);
+      case 'legend': return by(i => (E.perm(s, i).tapped ? 1 : 0) - w(i)).slice(0, 1);
       case 'untap': return by(i => -w(i)).slice(0, q.n);
       case 'feed12': { const out = []; let sum = 0, lost = 0; for (const i of by(i => w(i) / (1 + Math.max(0, E.pow(s, E.perm(s, i)))))) { if (sum >= 12) break; sum += Math.max(0, E.pow(s, E.perm(s, i))); lost += w(i); out.push(i); } return sum >= 12 && lost < 36 ? out : []; }
       case 'tutor': case 'totop': case 'fetch': case 'regrow': case 'reorder': return by(hi).slice(0, q.n);
@@ -98,6 +99,7 @@
       case 'shelves': return P.lib.length > 8;
       case 'orback': return P.life > 11;
       case 'deep': return false;
+      case 'letgo': return true;
       case 'maydraw': return P.lib.length > 3;
     }
     return true;
@@ -108,10 +110,17 @@
     return q.targets.slice().sort((a, b) => v(b) - v(a))[0];
   }
 
+  function redraw(s, q) { // modern rules: is this hand worth trading for one card fewer?
+    const h = s.pl[q.p].hand.map(id => E.def(s, id)), lands = h.filter(d => d.t === 'land').length, mana = lands + h.filter(d => d.t !== 'land' && d.mana && E.cmc(d) < 2).length;
+    return q.n > 2 ? false : q.n ? !lands || lands === 7 : lands < 1 || mana < 2 || lands > 5;
+  }
+
   /* ---------- playing a copy forward ---------- */
   const auto = (w, q) => {
     if (q.type === 'choose') return { a: 'choose', ids: choose(w, q) };
     if (q.type === 'order') return { a: 'order', ids: q.opts.slice().sort((a, b) => E.tou(w, E.perm(w, a)) - E.tou(w, E.perm(w, b))) };
+    if (q.type === 'split') return { a: 'split', dmg: E.deal(w, q) };
+    if (q.type === 'mull') return { a: 'mull', again: redraw(w, q) };
     if (q.type === 'pay') return { a: 'pay', yes: agree(w, q) };
     if (q.type === 'aim') return { a: 'aim', tgt: aimAt(w, q) };
     if (q.type === 'attack') return { a: 'attack', ids: E.attackers(w).filter(m => m.d.must).map(m => m.i) };
@@ -161,7 +170,7 @@
     const free = all.filter(m => !m.d.must).map(m => m.i), sets = [];
     if (free.length <= 5) for (let k = 0; k < 1 << free.length; k++) sets.push(free.filter((_, j) => k >> j & 1));
     else { sets.push([]); free.forEach((i, k) => sets.push([i], free.slice(0, k + 1), free.slice(k))); }
-    let best = must, top = -Infinity;
+    let best = { a: 'attack', ids: must }, top = -Infinity;
     const seen = [];
     for (const x of sets) {
       const w = E.clone(s, true), ids = must.concat(x);
@@ -170,7 +179,15 @@
       const v = score(w, p) - danger(w, p) + fuzz();
       if (!Number.isFinite(v)) throw Error('bad score ' + v);
       seen.push({ v, mv: { a: 'attack', ids } });
-      if (v > top + 0.01) { top = v; best = ids; }
+      if (v > top + 0.01) { top = v; best = seen[seen.length - 1].mv; }
+      const can = ids.filter(i => E.has(s, E.perm(s, i), 'band')), rest = ids.filter(i => !can.includes(i)).sort((a, b) => worth(s, E.perm(s, b)) - worth(s, E.perm(s, a)));
+      if (can.length) for (const lead of rest.length ? rest.slice(0, 2) : [null]) { // the same attack, marching as a band
+        const band = lead === null ? can : can.concat(lead); if (band.length < 2) continue;
+        const z = E.clone(s, true), mv = { a: 'attack', ids, bands: [band] };
+        E.act(z, p, mv); ahead(z, true);
+        const u = score(z, p) - danger(z, p) + fuzz();
+        seen.push({ v: u, mv }); if (u > top + 0.01) { top = u; best = mv; }
+      }
     }
     return { best, seen };
   }
@@ -270,8 +287,8 @@
   // The plain rule-of-thumb player. s must already be a copy.
   function quick(s, p, fuzz = none, level = 'medium', plan) {
     const q = s.pend;
-    if (['choose', 'order', 'pay', 'aim'].includes(q.type)) return auto(s, q);
-    if (q.type === 'attack') { const r = attack(s, p, fuzz); return plan && r.seen.length > 1 ? plan(r.seen) : { a: 'attack', ids: r.best }; }
+    if (['choose', 'order', 'split', 'mull', 'pay', 'aim'].includes(q.type)) return auto(s, q);
+    if (q.type === 'attack') { const r = attack(s, p, fuzz); return plan && r.seen.length > 1 ? plan(r.seen) : r.best; }
     if (q.type === 'block') { const m = blocks(s, p, level === 'hard' ? 2 : 1); return plan && Object.keys(m).length ? plan([{ v: 1, mv: { a: 'block', map: m } }, { v: 0, mv: { a: 'block', map: {} } }]) : { a: 'block', map: m }; }
     if (s.stack.length && s.stack[s.stack.length - 1].ctl === p) return { a: 'pass' };
     const opts = E.options(s, p), lands = opts.filter(o => o.a === 'land');

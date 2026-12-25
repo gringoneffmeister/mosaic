@@ -6,7 +6,7 @@
   const read = k => { try { return JSON.parse(localStorage.getItem('mosaic:duel:' + k)); } catch { return null; } };
   const write = (k, v) => { try { v === null ? localStorage.removeItem('mosaic:duel:' + k) : localStorage.setItem('mosaic:duel:' + k, JSON.stringify(v)); } catch { /* private browsing */ } };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  let g = null, opt = Object.assign({ deck: 'tide', level: 'medium' }, read('opt')), rec = Object.assign({ won: 0, lost: 0 }, read('rec'));
+  let g = null, opt = Object.assign({ deck: 'tide', level: 'medium', rules: 'classic' }, read('opt')), rec = Object.assign({ won: 0, lost: 0 }, read('rec'));
   let ui = {}, run = 0, busy = false;
   const fresh = () => ({ aim: null, atk: null, blk: null, sel: null, through: 0, done: 0, burnOk: false, note: '', undo: [], fast: false, keep: null, pre: null });
 
@@ -39,7 +39,7 @@
   const cardName = t => (t.k === 'pl' ? (t.p === ME ? 'you' : 'the computer') : t.k === 'gy' ? E.def(g, t.id).name : t.k === 'st' ? (g.stack.find(x => x.i === t.i) || { d: {} }).d.name : (t.i !== undefined && E.perm(g, t.i) ? (E.perm(g, t.i).ctl === ME ? 'your ' : '') + E.perm(g, t.i).d.name : ''));
 
   /* ---------- home ---------- */
-  const FACE = { tide: 'dawnwarden', patrol: 'oathknight', keep: 'stormkite', tower: 'deepdjinn', grave: 'mindwraith', goblins: 'goblinchief', oldwood: 'greatworm', ember: 'emberwyrm', wild: 'forestheart', order: 'blackhand', deep: 'oldman', brass: 'tripod', dragons: 'runedragon' };
+  const FACE = { tide: 'dawnwarden', patrol: 'oathknight', company: 'pikesquare', keep: 'stormkite', tower: 'deepdjinn', grave: 'mindwraith', goblins: 'goblinchief', oldwood: 'greatworm', ember: 'emberwyrm', wild: 'forestheart', order: 'blackhand', deep: 'oldman', brass: 'tripod', dragons: 'runedragon' };
   const own = id => OWN[id][0], picked = () => (opt.mine ? MY.playable(opt.mine) : null); // the deck you made and chose, if it can be played
   const MY = DuelBuild.ui({ app, read, write, sheet, close, toast, pip, landPip, cost, key, pic, zoom: d => face(d), own, S, art: id => `<img src="art/${id}.jpg" alt="">`, home: keep => { const y = scrollY; home(); if (keep) scrollTo(0, y); }, start: () => start(), choose: id => { opt.mine = id; write('opt', opt); }, gone: id => { if (opt.mine === id) { opt.mine = null; write('opt', opt); } } });
   function home() {
@@ -54,13 +54,15 @@
         <img src="art/${FACE[k]}.jpg" alt=""><div><b>${d.name}</b><small>${[...d.cols].map(c => pip(c)).join('')} ${d.blurb}</small></div></button>`).join('')}</div>`).join('')}
       ${MY.tiles(my ? opt.mine : null)}
       <h2>Computer</h2><div class="seg">${['easy', 'medium', 'hard'].map(l => `<button class="${opt.level === l ? 'on' : ''}" data-a="level" data-v="${l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div>
+      <h2>Rules</h2><div class="seg">${[['classic', 'Classic'], ['modern', 'Modern']].map(([k, t]) => `<button class="${opt.rules === k ? 'on' : ''}" data-a="era" data-v="${k}" aria-pressed="${opt.rules === k}">${t}</button>`).join('')}</div>
+      <p class="era">${opt.rules === 'modern' ? "Today's rules: no mana burn, redraw any hand, tapped blockers hit back." : 'The 1990s way: mana burn, tapped blockers deal no damage, one of each legend.'}</p>
       <div class="stackb play">${saved ? '<button class="btn go" data-a="resume">Continue your duel</button>' : ''}<button class="btn ${saved ? '' : 'go'}" data-a="start">New duel</button></div><div class="stackb"><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="names">Card names</button></div>
       ${rec.won + rec.lost ? `<p style="margin-top:16px;text-align:center">Won ${rec.won} · Lost ${rec.lost}</p>` : ''}</div>`;
   }
   function start() {
-    run++; busy = false;
+    run++; busy = false; cut = null;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0], my = picked(), others = Object.keys(DECKS).filter(k => my || k !== opt.deck), foe = others[(seed >>> 1) % others.length];
-    g = E.newGame({ seed, decks: [my || opt.deck, foe], first: seed & 1 });
+    g = E.newGame({ seed, decks: [my || opt.deck, foe], first: seed & 1, modern: opt.rules === 'modern' });
     g.level = opt.level; g.v = 2; g.decks = [my ? 'mine' : opt.deck, foe]; if (my) g.my = { cols: my.cols, face: my.face }; F.forget(); ui = fresh();
     ui.note = g.active === ME ? 'You go first.' : 'The computer goes first.';
     ui.note = `The computer plays ${DECKS[foe].name}. ` + ui.note;
@@ -79,6 +81,7 @@
     const d = o.a === 'cast' ? E.def(g, o.id) : E.perm(g, o.i).d, bad = o.a === 'cast' ? d.bad : d.ab[o.n].bad;
     if (o.a === 'use' && QUIET.includes(d.id)) return false;
     const top = g.stack[g.stack.length - 1];
+    if (d.id === 'pacthelm' && o.a === 'use') return g.step === 'block' && !g.stack.length;
     if (d.id === 'fireward') return top ? top.col.includes('R') : g.atk.some(i => E.colOf(E.perm(g, i)).includes('R'));
     if (d.id === 'goldenavatar' && o.a === 'use') return !!top || g.atk.includes(o.i) || g.blk[o.i] !== undefined;
     const mine = t => (t.k === 'pl' ? t.p === ME : t.k === 'bf' ? E.perm(g, t.i).ctl === ME : t.k === 'st' ? g.stack.find(x => x.i === t.i).ctl === ME : false);
@@ -94,6 +97,8 @@
     if (my && g.step === 'main2') return !E.options(g, ME).some(o => o.a === 'land' || o.a === 'cast' || (o.a === 'use' && (real(o) || ['pact', 'quarry'].includes(E.perm(g, o.i).d.id))));
     if (my && g.step === 'upkeep') return !E.options(g, ME).some(o => o.a === 'gy' || (o.a === 'use' && UPKEEP.includes(E.perm(g, o.i).d.id)));
     if (ui.through === g.turn) return true;
+    if (g.step === 'damage' && !g.gap && g.atk.length && E.options(g, ME).some(o => o.a === 'use' && E.perm(g, o.i).d.id === 'longsand')) return false;
+    if (g.gap && g.step === 'damage') return !g.atk.length || !E.options(g, ME).some(real);
     if (my ? g.step === 'block' : ['attack', 'block', 'end'].includes(g.step)) return !E.options(g, ME).some(real);
     return true;
   }
@@ -146,14 +151,14 @@
   function note(since) { const l = g.log.filter(x => x.n > since && !/starts a turn/.test(x.m)).slice(-3).map(x => line(x)); if (l.length) ui.note = l.join('. ') + '.'; }
   const line = l => { const you = l.p === ME; if (/( resolves| dies| grows| regenerates| is destroyed| is countered| has no target left|only one can be in play)$/.test(l.m) || / (becomes|blocks) /.test(l.m)) return l.m;
     return you ? 'You ' + l.m.replace(/^(\w+?)(es|s)\b/, (m, a, b) => ({ goes: 'go', discards: 'discard', uses: 'use', takes: 'take', gives: 'give', has: 'have', had: 'had', loses: 'lose', is: 'are', does: 'do' }[m] || a + (b === 'es' ? 'e' : ''))) : 'Computer ' + l.m; };
-  function ask() { const t = g.pend.type; if (t === 'choose' || t === 'order') chooser(); else if (t === 'pay') payer(); else if (t === 'aim') aimer(); }
+  function ask() { const t = g.pend.type; if (t === 'choose' || t === 'order') chooser(); else if (t === 'split') splitter(); else if (t === 'mull') opener(); else if (t === 'pay') payer(); else if (t === 'aim') aimer(); }
   function send(mv) {
     const logged = g.logn, before = mv.a === 'mana' || mv.a === 'land' ? E.pack(g) : null, rng = g.rng, libs = g.pl.map(P => P.lib.length).join();
     if (mv.a === 'block') ui.lastBlk = Object.assign({}, mv.map);
     try { E.act(g, ME, mv); } catch (e) { toast(e.message[0].toUpperCase() + e.message.slice(1)); return; }
     // Taking back a land is fine as long as nothing new was seen or decided.
     if (before && g.over === null && g.rng === rng && g.pl.map(P => P.lib.length).join() === libs && !g.stack.length && g.pend.p === ME && g.pend.type === 'act') ui.undo.push(before); else ui.undo = [];
-    ui.aim = ui.atk = ui.blk = ui.sel = ui.pre = null; ui.burnOk = false;
+    ui.aim = ui.atk = ui.bands = ui.blk = ui.sel = ui.pre = null; ui.burnOk = false;
     note(logged); close(); loop();
   }
 
@@ -166,6 +171,7 @@
     if (lit({ k: 'bf', i: m.i })) cls.push('lit'); else if (ui.aim) cls.push('dimmed');
     if (g.atk.includes(m.i)) cls.push('atk');
     if (ui.atk && mine && !ui.aim) { if (ui.atk.includes(m.i)) { cls.push('atk'); tag = 'attack!'; } else if (E.canAttack(g, m)) cls.push('lit'); }
+    const bs = (ui.atk ? ui.bands : g.bands) || [], bn = bs.findIndex(b => b.includes(m.i)); if (bn >= 0 && !ui.aim) tag = bs.length > 1 ? `band ${bn + 1}` : 'band';
     const on = ui.blk ? ui.blk[m.i] : g.blk[m.i];
         if (ui.blk && ui.sel === m.i) { cls.push('lit'); tag = 'block which?'; }
     if (ui.blk && ui.sel === null && mine && on === undefined && q.type === 'block' && E.blockers(g).includes(m)) cls.push('lit');
@@ -223,8 +229,8 @@
     E.act(w, ME, mv);
     for (let k = 0; k < 20 && w.over === null && ['attack', 'block', 'damage'].includes(w.step); k++) {
       const q = w.pend;
-      if (q.type !== 'act' && q.type !== 'order') break;
-      E.act(w, q.p, q.type === 'order' ? { a: 'order', ids: q.opts } : { a: 'pass' });
+      if (!['act', 'order', 'split'].includes(q.type)) break;
+      E.act(w, q.p, q.type === 'order' ? { a: 'order', ids: q.opts } : q.type === 'split' ? { a: 'split', dmg: E.deal(w, q) } : { a: 'pass' });
     }
     const dead = p => g.bf.filter(m => m.ctl === p && E.isCr(m) && !w.bf.some(x => x.i === m.i)).map(m => m.d.name), bits = [], a = dead(ME), b = dead(FOE), d = before[ME] - w.pl[ME].life;
     bits.push(d > 0 ? `you take ${d}` : 'you take nothing');
@@ -238,15 +244,15 @@
     if (ui.aim) { const a = ui.aim, n = a.got ? a.got.length : 0; return [a.got ? `${a.name}: tap ${a.multi[0] === a.multi[1] ? a.multi[0] : `up to ${a.multi[1]}`} target${a.multi[1] > 1 ? 's' : ''}.` : a.forced ? a.name : `${a.name}: tap a target.`, (a.got ? b(`Done (${n})`, 'aimed', 1, n < a.multi[0]) : '') + (a.forced ? '' : b('Cancel', 'cancel'))]; }
     if (busy || q.p === FOE) return ['', b(ui.fast ? 'Speeding up…' : 'Speed up ››', 'fast', 0, ui.fast)];
     if (q.type === 'attack') { ui.atk = ui.atk || E.attackers(g).filter(m => m.d.must).map(m => m.i); const n = ui.atk.length, sum = ui.atk.reduce((a, i) => a + E.pow(g, E.perm(g, i)), 0);
-      return [n ? `Attacking for ${sum}.` : 'Tap or drag up the creatures that attack.', (n ? '' : b('All of them', 'all')) + b(n ? `Attack with ${n}` : 'No attack', 'attack', 1)]; }
+      return [n ? `Attacking for ${sum}.` : 'Tap or drag up the creatures that attack.', (n ? '' : b('All of them', 'all')) + (n > 1 && ui.atk.some(i => E.has(g, E.perm(g, i), 'band')) ? b('Band', 'band') : '') + b(n ? `Attack with ${n}` : 'No attack', 'attack', 1)]; }
     if (q.type === 'block') { ui.blk = ui.blk || {}; return [ui.sel !== null ? `Tap the attacker ${E.perm(g, ui.sel).d.name} should block.` : forecast({ a: 'block', map: ui.blk }), (Object.keys(ui.blk).length ? b('Clear', 'clear') : '') + b(Object.keys(ui.blk).length ? 'Confirm blocks' : 'No blocks', 'block', 1)]; }
     if (q.type !== 'act') return [mana(tr(q.why) || ''), b('Choose', 'choose', 1)];
     if (g.stack.length) return ['Respond? Drag a gold card up, or let it happen.', b('Allow all turn', 'through') + b('Let it happen', 'pass', 1)];
-    const undo = ui.undo.length ? '<button class="btn undo" data-a="undo">Undo</button>' : '', pool = Object.values(g.pl[ME].pool).reduce((a, n) => a + n, 0), warn = g.pl[ME].bleed ? 'Tap your life total to turn life into mana.' : pool ? `Unused mana burns you for ${pool} when you move on.` : '';
+    const undo = ui.undo.length ? '<button class="btn undo" data-a="undo">Undo</button>' : '', pool = Object.values(g.pl[ME].pool).reduce((a, n) => a + n, 0), warn = g.pl[ME].bleed ? 'Tap your life total to turn life into mana.' : pool ? (g.modern ? 'Unused mana is gone when you move on.' : `Unused mana burns you for ${pool} when you move on.`) : '';
     if (g.active === ME && g.step === 'upkeep') return ['Start of your turn: use something before you draw?', b('Go on', 'pass', 1)];
     if (g.active === ME && g.step === 'main1') { const can = E.attackers(g).length; return [warn, undo + (can ? b('End turn', 'end') + b('Attack', 'pass', 1) : b('End turn', 'end', !E.options(g, ME).some(o => ['land', 'cast'].includes(o.a) && real(Object.assign({}, o, o.a === 'land' ? { a: 'gy' } : null)))))]; }
     if (g.active === ME && g.step === 'main2') return [warn || 'After combat: anything else to play?', undo + b('End turn', 'end', 1)];
-    const when = { attack: 'before blocks', block: 'before damage', end: "end of computer's turn" }[g.step];
+    const when = { attack: 'before blocks', block: 'before damage', damage: g.gap ? 'first strikes landed, the rest are next' : 'combat damage is done', end: "end of computer's turn" }[g.step];
     return [`Play anything now? (${when})`, b('Skip this turn', 'through') + b(g.step === 'end' ? 'Nothing' : 'Carry on', 'pass', 1)];
   }
   const hcard = (d, more = '', cls = '') => `<button class="hc ${cls}" style="${key(d)}" ${more}><b>${d.name}</b>${pic(d)}<span>${d.t === 'land' ? landPip(d) : cost(d)}</span></button>`;
@@ -316,10 +322,25 @@
     let opts = q.opts.slice(), left = picks.length;
     if (q.zone === 'lib') { opts.sort((a, b) => (d(a).name < d(b).name ? -1 : 1)); if (n === 1) { const seen = new Set(); opts = opts.filter(o => !seen.has(d(o).id) && seen.add(d(o).id)); } }
     const num = o => { const k = picks.indexOf(o); return k >= 0 ? `<i>${k + 1}</i>` : ''; };
-    const cells = q.zone === 'color' ? opts.map(o => `<button class="pk col ${picks.includes(o) ? 'on' : ''}" data-a="pick" data-i="${o}">${pip(o)}<b>${COLN[o]}</b></button>`) : opts.map(o => cardBtn(d(o), 'pick', o, num(o), picks.includes(o) ? 'on' : ''));
+    const cells = q.zone === 'color' ? opts.map(o => `<button class="pk col ${picks.includes(o) ? 'on' : ''}" data-a="pick" data-i="${o}">${pip(o)}<b>${COLN[o]}</b></button>`) : opts.map(o => cardBtn(d(o), 'pick', o, num(o) + (q.op === 'legend' && E.perm(g, o).tapped ? '<small>tapped</small>' : ''), picks.includes(o) ? 'on' : ''));
     const rest = (q.show || []).filter(o => !opts.includes(o)).map(o => cardBtn(d(o), 'peek', o, '', 'off'));
     sheet(`<h3>${ord ? `${E.perm(g, q.atk).d.name} is blocked by ${n}. Which takes damage first?` : mana(tr(q.why))}</h3><div class="picks">${cells.concat(rest).join('')}</div>
       <button class="btn go" data-a="picked" ${left >= min ? '' : 'disabled'}>${left < min ? `Pick ${min - left} more` : left || !n ? 'Done' : 'None'}</button><button class="btn" data-a="close">Look at the table</button>`);
+  }
+  function bandUp() { // which attackers march together
+    const ok = E.okBands(g, ui.atk, [picks]), odd = picks.filter(i => !E.has(g, E.perm(g, i), 'band')).length;
+    sheet(`<h3>Who marches together?</h3><p class="now">If one is blocked, all are. You choose who in the band takes the damage.</p><div class="picks">${ui.atk.map(i => { const m = E.perm(g, i); return cardBtn(m.d, 'inband', i, (picks.includes(i) ? '<i>✓</i>' : '') + (E.has(g, m, 'band') ? '<small>bands</small>' : ''), picks.includes(i) ? 'on' : ''); }).join('')}</div>
+      <button class="btn go" data-a="banded" ${ok ? '' : 'disabled'}>${ok ? `Band these ${picks.length}` : odd > 1 ? 'Only one without banding' : 'Pick at least two'}</button>${(ui.bands || []).length ? '<button class="btn" data-a="unband">No bands</button>' : ''}<button class="btn" data-a="close">Close</button>`);
+  }
+  let cut = null;
+  function splitter() { // modern rules and banding: share one creature's damage among several
+    const q = g.pend, d = cut || (cut = E.deal(g, q)), left = q.n - q.opts.reduce((a, i) => a + d[i], 0), ok = E.fairSplit(g, q, d);
+    small(`<h3>${mana(tr(q.why))}</h3>${q.opts.map(i => { const m = E.perm(g, i), need = E.lethal(g, i); return `<div class="cut"><span><b>${m.d.name}</b><small>${d[i] >= need ? 'dies' : q.own ? 'survives' : `${need} to kill`}</small></span><button data-a="cut" data-i="${i}" data-v="-1" ${d[i] ? '' : 'disabled'} aria-label="Less on ${m.d.name}">−</button><em>${d[i]}</em><button data-a="cut" data-i="${i}" data-v="1" ${left ? '' : 'disabled'} aria-label="More on ${m.d.name}">+</button></div>`; }).join('')}
+      <p class="now">${!left ? 'All damage used.' : !q.over ? `${left} left to give.` : ok ? `${left} tramples through to the computer.` : `${left} left. Kill every blocker before any goes through.`}</p><div class="btns"><button class="btn" data-a="close">Look at the table</button><button class="btn go" data-a="cutdone" ${ok ? '' : 'disabled'}>Deal damage</button></div>`);
+  }
+  function opener() { // modern rules: keep the opening hand or trade it in
+    const q = g.pend, n = q.n;
+    sheet(`<h3>${n ? `Keep this hand? ${n} card${n > 1 ? 's go' : ' goes'} to the bottom.` : 'Keep this hand?'}</h3><p class="now">${g.active === ME ? "You go first, so you don't draw on turn one." : 'The computer goes first.'} A new hand costs you ${n + 1} card${n ? 's' : ''}.</p><div class="picks">${g.pl[ME].hand.map(id => cardBtn(E.def(g, id), 'peek', id)).join('')}</div><button class="btn go" data-a="mull" data-v="">Keep</button>${n < 7 ? '<button class="btn" data-a="mull" data-v="1">New hand</button>' : ''}`);
   }
   function payer() {
     const q = g.pend, k = q.cost ? (q.cost === 'X' ? pip(String(q.x)) : [...q.cost].filter(c => c !== '0').map(c => pip(c)).join('')) : q.life ? `${q.life} life` : '';
@@ -346,15 +367,17 @@
     const [h, t, art] = g.over === ME ? ['You win!', `The computer ${why(g.pl[FOE])} on turn ${g.turn}.`, 'dayofruin'] : g.over === 'draw' ? ['A draw', 'You went down together.', 'scales'] : ['The computer wins', `You ${g.gaveUp ? 'conceded' : why(g.pl[ME])} on turn ${g.turn}.`, 'bones'];
     sheet(`<img class="hero" src="art/${art}.jpg" alt=""><h3>${h}</h3><p class="now">${t}</p><button class="btn go" data-a="start">Play again</button><button class="btn" data-a="close">Look at the table</button><button class="btn" data-a="home">Change deck or level</button>`);
   }
-  const RULES = `<div class="rules"><h3>How to play</h3>
+  const RULES = now => `<div class="rules"><h3>How to play</h3>
     <h4>The goal</h4><p>Both start at 20 life. Take the computer to zero. You also win if it has to draw and has no cards left.</p>
     <h4>Your turn</h4><p>Your cards untap and you draw one. Then your main phase: play one land, and cast what you can afford. Then attack. Then a second main phase, if you still have something to play.</p>
-    <h4>Mana</h4><p>Lands make mana. The circles on a card are its cost: a colored circle needs that color, a number takes any. ${[...'WUBRG'].map(c => `${pip(c)} ${COLN[c].toLowerCase()}`).join(', ')}. Your lands are tapped for you when you cast. To choose yourself, tap the land first.</p><p>${TAP} before a colon means: turn this card sideways to use it. It untaps at the start of your next turn.</p><p><b>Mana burn:</b> mana you make and don't spend by the end of the phase costs you that much life.</p>
+    <h4>Mana</h4><p>Lands make mana. The circles on a card are its cost: a colored circle needs that color, a number takes any. ${[...'WUBRG'].map(c => `${pip(c)} ${COLN[c].toLowerCase()}`).join(', ')}. Your lands are tapped for you when you cast. To choose yourself, tap the land first.</p><p>${TAP} before a colon means: turn this card sideways to use it. It untaps at the start of your next turn.</p><p>${now ? "Mana you don't spend is lost at the end of the step." : "<b>Mana burn:</b> mana you make and don't spend by the end of the phase costs you that much life."}</p>
+    <h4>Classic or Modern</h4><p>You are reading the ${now ? 'Modern' : 'Classic'} rules. Pick on the first screen, before a duel. ${now ? 'Whoever goes first skips their first draw. You can trade in any opening hand, but each new one costs a card. Artifacts keep working while tapped, unless the card says otherwise.' : 'Whoever goes first still draws. A hand with no lands or all lands is redrawn once for you. A tapped artifact stops working.'}</p>
     <h4>Your own deck</h4><p>Under Made by you, tap New deck. At least 60 cards, up to 4 of each, and only 1 of the strongest ones. Basic lands have no limit. Decks stay on this device, so copy the good ones out as text.</p>
     <h4>Creatures</h4><p>The numbers are strength / toughness. A creature can't attack the turn it arrives. Attacking taps it, so it can't block on the computer's turn. Damage goes away at the end of the turn.</p>
-    <h4>Combat</h4><p>The attacker picks attackers, the defender picks blockers. Unblocked creatures hit the player. Blocked ones fight. Only fliers block fliers. First strike hits first. A tapped blocker deals no damage.</p>
+    <h4>Combat</h4><p>The attacker picks attackers, the defender picks blockers. Unblocked creatures hit the player. Blocked ones fight. Only fliers block fliers. First strike hits first. ${now ? 'If several creatures block one attacker, the attacker splits its damage among them. You can respond between first strikes and regular damage. A tapped blocker still deals damage.' : 'A tapped blocker deals no damage.'}</p>
+    <h4>Bands</h4><p>Some creatures band together. When you attack with one, tap Band to march it with others: any number that band, plus one that doesn't. If one of them is blocked, all of them are. You decide which of them takes the damage. It works for blockers too: if one of several blockers bands, the defender decides who takes the damage.</p>
     <h4>Responding</h4><p>Instants can be played at any time, even on top of another spell. The last one played happens first. The game stops and asks whenever you hold something you could use.</p>
-    <h4>Legends and Worlds</h4><p>Only one of each Legendary card can be in play, whoever owns it: the second one to arrive is lost. A new World replaces the old one.</p>
+    <h4>Legends and Worlds</h4><p>${now ? 'Each player can have one of each Legendary card. If you get a second, you choose which stays.' : 'Only one of each Legendary card can be in play, whoever owns it: the second one to arrive is lost.'} A new World replaces the old one.</p>
     <h4>Pay or lose it</h4><p>Some cards cost something every turn. The game asks at the start of your turn, before you draw, so it matters which lands are untapped.</p>
     <h4>Playing a card</h4><p>A gold outline means you can play it now. Drag it up to the table, or straight onto its target. Or tap it to read it and cast from there. Undo takes back a land you just played or tapped.</p></div><button class="btn go" data-a="close">Got it</button>`;
   let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 1900); }
@@ -388,13 +411,13 @@
   }
   function leavePhase(f) { // one warning before unspent mana burns
     const n = Object.values(g.pl[ME].pool).reduce((a, b) => a + b, 0);
-    if (n && !ui.burnOk && !g.stack.length) { ui.burnOk = true; return toast(`${n} unused mana will burn you. Tap again to go on.`); }
+    if (n && !ui.burnOk && !g.stack.length) { ui.burnOk = true; return toast(g.modern ? `${n} unused mana will be lost. Tap again to go on.` : `${n} unused mana will burn you. Tap again to go on.`); }
     f();
   }
 
   const DO = {
-    deck: v => { opt.deck = v.v; opt.mine = null; write('opt', opt); home(); }, level: v => { opt.level = v.v; write('opt', opt); home(); },
-    start, resume, home, close: () => { ui.pre = null; close(); if (g) draw(); }, rules: () => sheet(RULES),
+    deck: v => { opt.deck = v.v; opt.mine = null; write('opt', opt); home(); }, level: v => { opt.level = v.v; write('opt', opt); home(); }, era: v => { const y = scrollY; opt.rules = v.v; write('opt', opt); home(); scrollTo(0, y); },
+    start, resume, home, close: () => { ui.pre = null; close(); if (g) draw(); }, rules: () => sheet(RULES(g ? !!g.modern : opt.rules === 'modern')),
     menu: () => sheet(`<h3>Menu</h3><button class="btn" data-a="mute">Sound: ${S.muted ? 'off' : 'on'}</button><button class="btn" data-a="log">What happened</button><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="home">Leave the table (saved)</button>${g.over === null ? '<button class="btn" data-a="concede">Concede</button>' : ''}<button class="btn go" data-a="close">Back to the duel</button>`),
     concede: () => sheet('<h3>Concede this duel?</h3><p class="now">It counts as a loss.</p><button class="btn" data-a="concede2">Yes, concede</button><button class="btn go" data-a="close">Keep playing</button>'),
     concede2: () => { run++; busy = false; g.over = FOE; g.gaveUp = true; save(); draw(); finish(); },
@@ -416,14 +439,14 @@
     playcard: v => { const id = +v.i, o = E.options(g, ME).filter(o => o.id === id)[+v.k]; if (!o) return close(); const mv = { a: o.a, id }; if (o.maxX !== undefined) mv.x = sx; begin(mv, o, E.def(g, id).name); },
     use: v => { const o = E.options(g, ME).find(o => o.a === 'use' && o.i === +v.i && o.n === +v.n); if (o) begin(Object.assign({ a: 'use', i: o.i, n: o.n }, o.maxX !== undefined ? { x: sx } : null), o, E.perm(g, o.i).d.name); },
     mana: v => send({ a: 'mana', i: +v.i, c: v.c }),
-    player: v => { if (ui.aim) return aim({ k: 'pl', p: +v.p }); const o = +v.p === ME && !busy && E.options(g, ME).find(o => o.a === 'bleed'); if (!o) return; setX(o); redo = () => DO.player(v); sheet(`<h3>Turn life into colorless mana</h3>${xrow(o)}<p class="now">You have ${g.pl[ME].life} life. Unspent mana burns you.</p><button class="btn go" data-a="bleed">Pay ${sx} life</button><button class="btn" data-a="close">Close</button>`); },
+    player: v => { if (ui.aim) return aim({ k: 'pl', p: +v.p }); const o = +v.p === ME && !busy && E.options(g, ME).find(o => o.a === 'bleed'); if (!o) return; setX(o); redo = () => DO.player(v); sheet(`<h3>Turn life into colorless mana</h3>${xrow(o)}<p class="now">You have ${g.pl[ME].life} life. Unspent mana ${g.modern ? 'is lost' : 'burns you'}.</p><button class="btn go" data-a="bleed">Pay ${sx} life</button><button class="btn" data-a="close">Close</button>`); },
     stack: () => { const t = g.stack[g.stack.length - 1]; if (!t) return; if (ui.aim) return aim({ k: 'st', i: t.i }); sheet(face(t.d) + '<button class="btn" data-a="close">Close</button>'); },
     cancel: () => { if (ui.aim && ui.aim.forced) return; ui.aim = ui.pre = null; close(); draw(); },
     perm: v => {
       const i = +v.i, m = E.perm(g, i), q = g.pend;
       if (!m) return;
       if (ui.aim) return aim({ k: 'bf', i });
-      if (!busy && q && q.p === ME && q.type === 'attack' && m.ctl === ME && E.canAttack(g, m)) { if (m.d.must) return toast(m.d.name + ' must attack'); ui.atk = ui.atk.includes(i) ? ui.atk.filter(x => x !== i) : ui.atk.concat(i); return draw(); }
+      if (!busy && q && q.p === ME && q.type === 'attack' && m.ctl === ME && E.canAttack(g, m)) { if (m.d.must) return toast(m.d.name + ' must attack'); ui.atk = ui.atk.includes(i) ? ui.atk.filter(x => x !== i) : ui.atk.concat(i); ui.bands = (ui.bands || []).filter(b => !b.includes(i)); return draw(); }
       if (!busy && q && q.p === ME && q.type === 'block') {
         if (m.ctl === ME && E.isCr(m)) {
           if (ui.blk[i] !== undefined) { delete ui.blk[i]; ui.sel = null; return draw(); }
@@ -438,9 +461,14 @@
       permCard(i);
     },
     all: () => { ui.atk = E.attackers(g).map(m => m.i); draw(); },
-    attack: () => send({ a: 'attack', ids: ui.atk }), block: () => send({ a: 'block', map: ui.blk }), clear: () => { ui.blk = {}; ui.sel = null; draw(); },
+    attack: () => send(Object.assign({ a: 'attack', ids: ui.atk }, ui.bands && ui.bands.length ? { bands: ui.bands } : null)),
+    band: () => { const taken = (ui.bands || []).flat(), free = ui.atk.filter(i => !taken.includes(i)), can = free.filter(i => E.has(g, E.perm(g, i), 'band')), lead = free.filter(i => !can.includes(i)).sort((a, b) => E.pow(g, E.perm(g, b)) - E.pow(g, E.perm(g, a)))[0]; picks = can.length ? can.concat(lead === undefined ? [] : lead) : []; bandUp(); },
+    inband: v => { const i = +v.i; picks = picks.includes(i) ? picks.filter(x => x !== i) : picks.concat(i); bandUp(); veil.firstChild.style.animation = 'none'; },
+    banded: () => { ui.bands = (ui.bands || []).filter(b => !b.some(i => picks.includes(i))).concat([picks]); picks = []; close(); draw(); }, unband: () => { ui.bands = null; picks = []; close(); draw(); }, block: () => send({ a: 'block', map: ui.blk }), clear: () => { ui.blk = {}; ui.sel = null; draw(); },
     pass: () => leavePhase(() => send({ a: 'pass' })), end: () => leavePhase(() => { ui.done = g.turn; loop(); }), through: () => { ui.through = g.turn; send({ a: 'pass' }); },
     pick: v => { const o = g.pend.opts.find(x => String(x) === v.i), n = g.pend.type === 'order' ? g.pend.opts.length : g.pend.n; if (picks.includes(o)) picks = picks.filter(x => x !== o); else { if (picks.length === n) { if (n === 1) picks = []; else return; } picks.push(o); } const y = veil.firstChild.scrollTop; chooser(); veil.firstChild.style.animation = 'none'; veil.firstChild.scrollTop = y; },
+    cut: v => { const n = cut[v.i] + +v.v, q = g.pend, sum = q.opts.reduce((a, i) => a + cut[i], 0); if (n < 0 || sum + +v.v > q.n) return; cut = Object.assign({}, cut, { [v.i]: n }); splitter(); veil.firstChild.style.animation = 'none'; },
+    cutdone: () => { const dmg = cut; cut = null; send({ a: 'split', dmg }); }, mull: v => send({ a: 'mull', again: !!v.v }),
     picked: () => { const ids = picks; picks = []; send({ a: g.pend.type === 'order' ? 'order' : 'choose', ids }); },
   };
   Object.assign(DO, MY.DO);

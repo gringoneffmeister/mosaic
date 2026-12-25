@@ -1,6 +1,6 @@
 // The cards. Original names, wording and pictures. Rules live in engine.js; each card's own effect is `fx` here.
 //   t: land creature artifact enchant aura instant sorcery · cost: digits = any mana, letters = W U B R G, X = your choice
-//   tgt: what it aims at (see targets() in engine.js) · ab: abilities you pay for · kw: fly first vig trample haste
+//   tgt: what it aims at (see targets() in engine.js) · ab: abilities you pay for · kw: fly first vig trample haste band
 (function (root) {
   'use strict';
   const C = {};
@@ -34,7 +34,7 @@
   add('disarm', 'Sword in the Field', 'instant', 'W', 'Remove a creature from the game. Its controller gains life equal to its power.', { tgt: 'creature', bad: true,
     fx: (E, s, it) => { const m = E.perm(s, it.tgt.i), n = Math.max(0, E.pow(s, m)), c = m.ctl; E.leave(s, m, 'ex'); E.gain(s, c, n); } });
   add('unmake', 'Undo the Work', 'instant', '1W', 'Destroy an artifact or enchantment.', { tgt: 'artench', bad: true, fx: (E, s, it) => E.destroy(s, it.tgt.i) });
-  add('dayofruin', 'Day of Ruin', 'sorcery', '2WW', 'Destroy all creatures.', { fx: (E, s) => E.destroyAll(s, m => E.isCr(m)) });
+  add('dayofruin', 'Day of Ruin', 'sorcery', '2WW', "Destroy all creatures. They can't regenerate.", { fx: (E, s) => E.destroyAll(s, m => E.isCr(m), true) });
   add('scorchedmap', 'Scorched Map', 'sorcery', '3W', 'Destroy all lands.', { fx: (E, s) => E.destroyAll(s, m => m.d.t === 'land') });
   add('banner', 'Banner of Dawn', 'enchant', 'WW', 'White creatures get +1/+1, whoever controls them.', { stat: (E, s, x, m) => (E.isCr(m) && E.colOf(m).includes('W') ? [1, 1] : [0, 0]) });
   add('scales', 'The Great Scales', 'sorcery', '1W', 'Whoever has more lands sacrifices down to the other player. Then the same with cards in hand, then creatures.', {
@@ -65,7 +65,7 @@
   add('bargain', 'Grave Bargain', 'instant', 'B', 'Get three black mana.', { fx: (E, s, it) => { s.pl[it.ctl].pool.B += 3; } });
   add('choir', 'Choir of Loss', 'sorcery', 'BB', 'A player discards two cards at random.', { tgt: 'player', bad: true, fx: (E, s, it) => E.discardRandom(s, it.tgt.p, 2) });
   add('swallowed', 'Swallowed Ground', 'sorcery', 'BB', 'Destroy a land.', { tgt: 'land', bad: true, fx: (E, s, it) => E.destroy(s, it.tgt.i) });
-  add('dread', 'Shadow on the Wall', 'instant', '1B', "Destroy a creature that isn't black or an artifact.", { tgt: 'dread', bad: true, fx: (E, s, it) => E.destroy(s, it.tgt.i) });
+  add('dread', 'Shadow on the Wall', 'instant', '1B', "Destroy a creature that isn't black or an artifact. It can't regenerate.", { tgt: 'dread', bad: true, fx: (E, s, it) => E.destroy(s, it.tgt.i, true) });
   add('counsel', 'Dark Counsel', 'sorcery', '1B', 'Search your library for any card and put it in your hand. Then shuffle.', {
     fx: (E, s, it) => { const l = s.pl[it.ctl].lib; if (l.length) E.ask(s, { p: it.ctl, zone: 'lib', opts: l.slice(), n: 1, why: 'Take any card from your library.', op: 'tutor' }); } });
   add('emptymind', 'Empty the Mind', 'sorcery', 'XB', 'A player discards X cards at random.', { tgt: 'player', bad: true, fx: (E, s, it) => E.discardRandom(s, it.tgt.p, it.x) });
@@ -77,7 +77,7 @@
   cr('emberwyrm', 'Ember Wyrm', '4RR', 5, 5, 'Dragon', 'Flying.\nR: +1/+0 until end of turn.', { kw: ['fly'], ab: [{ name: '+1/+0 this turn', cost: 'R', fx: (E, s, it) => { const m = E.perm(s, it.src); if (m) m.ep++; } }] });
   cr('sparkrunner', 'Spark Runner', 'RRR', 6, 1, 'Elemental', 'Tramples: extra damage goes through to the player.\nCan attack the turn it arrives.\nDies at end of turn.', { kw: ['trample', 'haste'], fades: true });
   add('skyfire', 'Skyfire', 'instant', 'R', '3 damage to any creature or player.', { tgt: 'any', bad: true, fx: (E, s, it) => E.hurt(s, it, it.tgt, 3) });
-  add('burntoash', 'Burn to Ash', 'sorcery', 'XR', 'X damage to any creature or player. If the creature would die this turn, it is removed from the game instead.', { tgt: 'any', bad: true,
+  add('burntoash', 'Burn to Ash', 'sorcery', 'XR', "X damage to any creature or player. A creature hit this way can't regenerate this turn, and if it would die this turn it is removed from the game instead.", { tgt: 'any', bad: true,
     fx: (E, s, it) => { const m = it.tgt.k === 'bf' && E.perm(s, it.tgt.i); if (m) m.ash = true; E.hurt(s, it, it.tgt, it.x); } });
   add('spinfate', 'Spin of Fate', 'sorcery', '2R', 'Both players discard their hands, then draw seven cards.', { fx: (E, s) => { for (const p of [s.active, 1 - s.active]) for (const c of s.pl[p].hand.slice()) E.discard(s, p, c); for (const p of [s.active, 1 - s.active]) E.draw(s, p, 7); } });
   add('backdraft', 'Door of Fire', 'instant', 'R', 'Counter a blue spell, or destroy a blue permanent.', { tgt: 'hate:U', bad: true, fx: (E, s, it) => (it.tgt.k === 'st' ? E.counter(s, it.tgt.i) : E.destroy(s, it.tgt.i)) });
@@ -112,19 +112,19 @@
 
   land('foundry', "Master's Foundry", 'C', 'Tap: three colorless mana. Only for casting artifacts.', { amt: 3, only: true });
   plain('market', 'Crooked Market', 'Tap: draw two cards, then discard three.', { ab: [{ name: 'Draw 2, discard 3', cost: '', tap: true, fx: (E, s, it) => { E.draw(s, it.ctl, 2); E.ask(s, { p: it.ctl, zone: 'hand', late: true, opts: [], n: 3, why: 'Crooked Market: discard three cards.', op: 'discard' }); } }] });
-  plain('hedgemaze', 'The Endless Hedge', 'Tap: untap an attacking creature. It deals and takes no combat damage this turn.', { ab: [{ name: 'Lose an attacker', cost: '', tap: true, tgt: 'attacker', bad: true, ok: beforeDamage, fx: (E, s, it) => { const m = E.perm(s, it.tgt.i); m.tapped = false; m.calm = true; } }] });
+  plain('hedgemaze', 'The Endless Hedge', 'Tap: untap an attacking creature. It deals and takes no combat damage this turn.', { ab: [{ name: 'Lose an attacker', cost: '', tap: true, tgt: 'attacker', bad: true, ok: s => s.modern || beforeDamage(s), fx: (E, s, it) => { const m = E.perm(s, it.tgt.i); m.tapped = false; m.calm = true; } }] });
   plain('silentchapel', 'The Silent Chapel', "Legendary.\nEach player's upkeep: they pay 1 for each creature they control, or it is destroyed.", { legend: true,
     upkeep: (E, s) => { for (const x of E.mine(s, s.active).filter(E.isCr)) E.askPay(s, { p: s.active, cost: '1', why: `The Silent Chapel: pay 1, or ${x.d.name} is destroyed.`, op: 'ordestroy', arg: x.i, who: x.i }); } });
   land('highcourt', 'High Court', 'W', "Legendary.\nTap: one white mana.\nTap: return a legendary creature to its owner's hand.", { legend: true, ab: [{ name: 'Send a legend home', cost: '', tap: true, tgt: 'legcr', bad: true, fx: (E, s, it) => E.leave(s, E.perm(s, it.tgt.i), 'hand') }] });
   land('brasscity', 'City of Bright Brass', 'WUBRG', 'Tap: one mana of any color.\nWhenever it becomes tapped, it deals 1 damage to you.');
   land('giantspire', "Giant's Spire", 'C', "Tap: one colorless mana, or three if you control three Giant's Spires.", { amtf: (E, s, m) => (s.bf.filter(x => x.ctl === m.ctl && x.d.id === 'giantspire').length > 2 ? 3 : 1) });
-  plain('meltingtrail', 'Melting Trail', 'Arrives tapped.\n1, tap: put a basic land from your library into play tapped. Melting Trail returns to your hand at end of turn.', { slow: true, end: (E, s, m) => { if (m.melt) E.leave(s, m, 'hand'); },
+  plain('meltingtrail', 'Melting Trail', 'Arrives tapped.\n1, tap: put a basic land from your library into play tapped. Melting Trail returns to your hand at the very end of the turn.', { slow: true, sweep: (E, s, m) => { if (m.melt) E.leave(s, m, 'hand'); },
     ab: [{ name: 'Find a basic land', cost: '1', tap: true, fx: (E, s, it) => { const m = me(E, s, it); if (m) m.melt = true; fromLib(E, s, it.ctl, d => d.basic, { why: 'Melting Trail: pick a basic land.', op: 'fetch', arg: true }); } }] });
   land('borderfort', 'Border Fort', 'W', 'Arrives: sacrifice a Meadow-type land, or lose Border Fort.\nTap: one white mana.\n1W, tap: make a 1/1 white Fort Soldier.', { arrive: toll('W', 'white land'), ab: [{ name: 'Make a soldier', cost: '1W', tap: true, fx: (E, s, it) => E.token(s, 'soldier', it.ctl) }] });
   land('blackreservoir', 'Black Reservoir', 'B', 'Arrives: sacrifice a Fen-type land, or lose Black Reservoir.\nTap: one black mana.\nTap, sacrifice a Fen-type land: four black mana.', { arrive: toll('B', 'black land'), ab: [{ name: 'Four black mana', cost: '', tap: true, sacT: 'B', now: true, fx: (E, s, it) => { s.pl[it.ctl].pool.B += 4; } }] });
   land('blackspring', 'Black Spring', 'CUB', 'Tap: one colorless mana.\nTap: one blue or one black mana, and 1 damage to you.', { pain: true });
   plain('bonevalley', 'Diamond Gulch', 'Tap, sacrifice a creature: gain life equal to its toughness.', { ab: [{ name: 'Trade a creature for life', cost: '', tap: true, sacT: 'creature', fx: (E, s, it) => E.gain(s, it.ctl, it.worth) }] });
-  land('longsand', 'The Long Sand', 'C', 'Tap: one colorless mana.\nTap: 1 damage to an attacking creature.', { ab: [{ name: '1 damage to an attacker', cost: '', tap: true, tgt: 'attacker', bad: true, fx: (E, s, it) => E.hurt(s, it, it.tgt, 1) }] });
+  land('longsand', 'The Long Sand', 'C', 'Tap: one colorless mana.\nTap: 1 damage to an attacking creature. Only after combat damage.', { ab: [{ name: '1 damage to an attacker', cost: '', tap: true, tgt: 'attacker', bad: true, ok: s => s.step === 'damage' && !s.gap, fx: (E, s, it) => E.hurt(s, it, it.tgt, 1) }] });
   plain('icerift', 'Ice Rift', "Arrives: sacrifice another land, or lose Ice Rift.\nYou take no damage and your creatures can't attack.\nYour upkeep: pay 2 life, and 2 more each turn it stays, or lose it.", { arrive: toll('land', 'land'),
     upkeep: (E, s, m) => { if (mineNow(s, m)) { m.n++; E.askPay(s, { p: m.ctl, cost: '', life: 2 * m.n, why: `Pay ${2 * m.n} life to keep Ice Rift?`, op: 'orlose', arg: m.i, who: m.i }); } } });
   plain('slowriver', 'Slow River', 'Arrives tapped.\nTap, sacrifice: put a Shoal-type or Fen-type land from your library into play.', { slow: true, ab: [{ name: 'Find a blue or black land', cost: '', tap: true, sac: true, fx: (E, s, it) => fromLib(E, s, it.ctl, d => d.t === 'land' && /[UB]/.test(d.lt || ''), { why: 'Slow River: pick a land.', op: 'fetch' }) }] });
@@ -134,18 +134,29 @@
   const order = (id, name, c, pro, word) => cr(id, name, c + c, 2, 1, 'Knight', `Protection from ${word}.\n${c}: first strike until end of turn.\n${c}${c}: +1/+0 until end of turn.`, { pro,
     ab: [{ name: 'First strike this turn', cost: c, ok: (s, p, m) => !m.kwt.includes('first'), fx: (E, s, it) => { const m = me(E, s, it); if (m) kw(m, 'first'); } }, { name: '+1/+0 this turn', cost: c + c, fx: (E, s, it) => { const m = me(E, s, it); if (m) m.ep++; } }] });
   order('whitehand', 'Order of the White Hand', 'W', 'B', 'black');
+  // Bands: attackers that band are blocked together, and their side shares out the damage they take.
+  cr('bannerman', 'Young Bannerman', 'W', 1, 1, 'Soldier', 'Bands together.', { kw: ['band'] });
+  cr('mesamare', 'Winged Mare', '1W', 1, 1, 'Horse', 'Flying. Bands together.', { kw: ['fly', 'band'] });
+  cr('doorshield', 'Door Shield Guard', '1W', 0, 3, 'Soldier', 'Bands together.', { kw: ['band'] });
+  cr('snowknight', 'Snow Knight', 'WW', 1, 1, 'Knight', 'Bands together.\n1W: +1/+0 until end of turn.\nWW: +0/+2 until end of turn.', { kw: ['band'],
+    ab: [{ name: '+1/+0 this turn', cost: '1W', fx: (E, s, it) => { const m = me(E, s, it); if (m) m.ep++; } }, { name: '+0/+2 this turn', cost: 'WW', fx: (E, s, it) => { const m = me(E, s, it); if (m) m.et += 2; } }] });
+  cr('frostrider', 'Frost Wing Rider', '2W', 1, 1, 'Knight', 'Flying. First strike. Bands together.', { kw: ['fly', 'first', 'band'] });
+  cr('siegetusk', 'Siege Tusker', '3W', 2, 2, 'Elephant', 'Tramples. Bands together.', { kw: ['trample', 'band'] });
+  cr('pikesquare', 'Pike Square', '4W', 2, 4, 'Soldier', 'Bands together.', { kw: ['band'] });
+  cr('pinepack', 'Pine Pack', 'G', 1, 1, 'Wolf', 'Bands together.', { kw: ['band'] });
+  art('pacthelm', 'Helm of Brothers', '1', '1, tap: a creature bands together until end of turn.', { ab: [{ name: 'Let a creature band', cost: '1', tap: true, tgt: 'creature', fx: (E, s, it) => kw(E.perm(s, it.tgt.i), 'band') }] });
   cr('streetpreacher', 'Wandering Preacher', '1WW', 1, 1, 'Cleric', 'Tap: your opponent picks one of their creatures. You control it for as long as the Preacher stays tapped.', { ab: [{ name: 'Convert a creature', cost: '', tap: true, ok: (s, p, m, E) => s.bf.some(x => x.ctl !== p && E.isCr(x)),
     fx: (E, s, it) => { const f = 1 - it.ctl; E.ask(s, { p: f, zone: 'bf', opts: E.mine(s, f).filter(E.isCr).map(x => x.i), n: 1, why: 'Wandering Preacher: which creature do you give up?', op: 'preach', arg: it.src }); } }] });
   cr('djinnbinder', 'Djinn Binder', '1W', 1, 1, 'Noble', 'Tap: destroy a Djinn or Efreet.', { ab: [{ name: 'Destroy a Djinn or Efreet', cost: '', tap: true, tgt: 'sub:Djinn,Efreet', bad: true, fx: (E, s, it) => E.destroy(s, it.tgt.i) }] });
   cr('relicdigger', 'Relic Digger', '1WW', 1, 1, 'Scholar', 'WW, tap: return an artifact card from your graveyard to your hand.', { ab: [{ name: 'Dig up an artifact', cost: 'WW', tap: true, tgt: 'mygyart', fx: (E, s, it) => regrow(s, it.ctl, it.tgt.id) }] });
-  cr('goldenavatar', 'Golden Avatar', '3WWW', 6, 6, 'Avatar', '0: damage dealt to it this turn goes to you instead.\nWhen it dies, you lose half your life, rounded up.', { ab: [{ name: 'Take its damage yourself', cost: '', ok: (s, p, m) => !m.redir, fx: (E, s, it) => { const m = me(E, s, it); if (m) m.redir = 999; } }],
+  cr('goldenavatar', 'Golden Avatar', '3WWW', 6, 6, 'Avatar', '0: the next 1 damage dealt to it this turn goes to you instead.\n0: the same, for all damage this turn.\nWhen it dies, you lose half your life, rounded up.', { ab: [{ name: 'Take all its damage yourself', cost: '', ok: (s, p, m) => (m.redir || 0) < 100, fx: (E, s, it) => { const m = me(E, s, it); if (m) m.redir = 999; } }, { name: 'Take 1 of its damage yourself', cost: '', ok: (s, p, m) => (m.redir || 0) < 100, fx: (E, s, it) => { const m = me(E, s, it); if (m) m.redir = (m.redir || 0) + 1; } }],
     gone: (E, s, m, died) => { if (died) E.lose(s, m.ctl, Math.ceil(Math.max(0, s.pl[m.ctl].life) / 2)); } });
   add('landtithe', 'Land Tithe', 'enchant', 'W', 'Your upkeep: if your opponent controls more lands, you may take up to three basic lands from your library.', { upkeep: (E, s, m) => { const p = m.ctl; if (mineNow(s, m) && E.landsOf(s, 1 - p) > E.landsOf(s, p)) fromLib(E, s, p, d => d.basic, { n: Math.min(3, s.pl[p].lib.filter(id => C[s.cards[id].d].basic).length), why: 'Land Tithe: take up to three basic lands.', op: 'tutor' }); } });
   add('lifethread', 'Life Thread', 'aura', 'W', 'Whenever the creature this is on deals damage, you gain that much life.', { tgt: 'creature' });
   add('brightanswer', 'Bright Answer', 'instant', 'W', 'Find an artifact or enchantment in your library. Shuffle, then put it on top.', { fx: (E, s, it) => fromLib(E, s, it.ctl, d => d.t === 'artifact' || d.art || d.t === 'enchant' || d.t === 'aura', { why: 'Pick an artifact or enchantment.', op: 'totop' }) });
   add('banish', 'Banish the Raider', 'instant', '2W', "Remove an attacking creature that isn't white from the game. You gain life equal to its toughness.", { tgt: 'raider', bad: true, fx: (E, s, it) => { const m = E.perm(s, it.tgt.i), n = E.tou(s, m); E.leave(s, m, 'ex'); E.gain(s, it.ctl, n); } });
-  add('greatcrusade', 'March of the Faithful', 'enchant', 'WWW', 'Arrives: choose a color.\nWhite creatures get +2/+1.\nLose this when your opponent has nothing of that color in play.', { arrive: (E, s, m) => E.ask(s, { p: m.ctl, zone: 'color', opts: [...'WUBRG'], n: 1, why: 'March of the Faithful: choose a color your opponent has in play.', op: 'color', arg: m.i }),
-    stat: (E, s, x, m) => (x.pick && E.isCr(m) && E.colOf(m).includes('W') ? [2, 1] : [0, 0]), keep: (E, s, m) => !m.pick || s.bf.some(x => x.ctl !== m.ctl && E.colOf(x).includes(m.pick)) });
+  add('greatcrusade', 'March of the Faithful', 'enchant', 'WWW', "Arrives: choose a color.\nWhite creatures get +2/+1.\nLose this when your opponent has nothing of that color in play. Tokens don't count.", { arrive: (E, s, m) => E.ask(s, { p: m.ctl, zone: 'color', opts: [...'WUBRG'], n: 1, why: 'March of the Faithful: choose a color your opponent has in play.', op: 'color', arg: m.i }),
+    stat: (E, s, x, m) => (x.pick && E.isCr(m) && E.colOf(m).includes('W') ? [2, 1] : [0, 0]), keep: (E, s, m) => !m.pick || s.bf.some(x => x.ctl !== m.ctl && !s.cards[x.id].tok && E.colOf(x).includes(m.pick)) });
   add('fireward', 'Ward against Fire', 'enchant', '1W', '1: the next time a red source would damage you this turn, it does nothing.', { ab: [{ name: 'Ward off red damage', cost: '1', fx: (E, s, it) => { s.pl[it.ctl].ward++; } }] });
   add('thankoffering', 'Thankful Offering', 'instant', '1W', 'Destroy an artifact. You gain life equal to its cost.', { tgt: 'artifact', bad: true, fx: (E, s, it) => { const m = E.perm(s, it.tgt.i), n = E.cmc(m.d); E.destroy(s, m.i); E.gain(s, it.ctl, n); } });
   add('longditch', 'The Long Ditch', 'enchant', '2WW', "Creatures without flying can't attack.");
@@ -161,7 +172,7 @@
   add('drainwell', 'Drink the Well Dry', 'instant', 'XU', 'Counter a spell unless its caster pays X. If they do not, their lands are tapped and they lose their unspent mana.', { tgt: 'spell', bad: true, fx: (E, s, it) => { const o = s.stack.find(x => x.i === it.tgt.i); E.askPay(s, { p: o.ctl, cost: 'X', x: it.x, why: `Pay ${it.x}, or ${o.d.name} is countered.`, op: 'orcounter', arg: o.i, sink: true }); } });
   add('quietstudy', 'Quiet Study', 'instant', 'U', 'Find an instant or sorcery in your library. Shuffle, then put it on top.', { fx: (E, s, it) => fromLib(E, s, it.ctl, d => d.t === 'instant' || d.t === 'sorcery', { why: 'Pick an instant or sorcery.', op: 'totop' }) });
   add('ambush', 'Out of Nowhere', 'instant', '1U', 'Put a creature from your hand into play. Then pay its cost, less 2, or sacrifice it.', { fx: (E, s, it) => E.ask(s, { p: it.ctl, zone: 'hand', opts: s.pl[it.ctl].hand.filter(id => C[s.cards[id].d].t === 'creature'), n: 1, min: 0, why: 'Put a creature into play.', op: 'flash' }) });
-  add('kindrefusal', 'Kind Refusal', 'instant', '1U', "Counter a spell. At the next turn's upkeep its caster draws two cards and you draw one.", { tgt: 'spell', bad: true, fx: (E, s, it) => { const o = s.stack.find(x => x.i === it.tgt.i); E.counter(s, o.i); s.later.push({ op: 'draw', p: o.ctl, k: 2, n: 1, any: true }, { op: 'draw', p: it.ctl, k: 1, n: 1, any: true }); } });
+  add('kindrefusal', 'Kind Refusal', 'instant', '1U', "Counter a spell. At the next turn's upkeep its caster may draw up to two cards and you draw one.", { tgt: 'spell', bad: true, fx: (E, s, it) => { const o = s.stack.find(x => x.i === it.tgt.i); E.counter(s, o.i); s.later.push({ op: 'draw', p: o.ctl, k: 2, n: 1, any: true, may: true }, { op: 'draw', p: it.ctl, k: 1, n: 1, any: true }); } });
   add('coldanswer', 'Cold Answer', 'instant', 'U', 'Counter a red spell, or destroy a red permanent.', { tgt: 'hate:R', bad: true, fx: C.quench.fx });
   cr('oldman', 'Old Man of the Tide', '1UU', 2, 3, 'Djinn', 'Tap: you control a creature with strength no higher than his, for as long as he stays tapped and that stays true.', { ab: [{ name: 'Charm a creature', cost: '', tap: true, tgt: 'weaker', bad: true, fx: (E, s, it) => { const m = me(E, s, it); if (m && m.tapped) E.hold(s, m, E.perm(s, it.tgt.i), 'old'); } }] });
   add('springtide', 'Spring Tide', 'instant', 'U', 'Until end of turn, every Shoal-type land tapped for mana gives one more blue mana.', { fx: (E, s) => { s.tide++; } });
@@ -199,7 +210,7 @@
   const zap = (id, name, t, cost, n, text, more) => add(id, name, t, cost, text, Object.assign({ tgt: 'any', bad: true, fx: (E, s, it) => E.hurt(s, it, it.tgt, n) }, more));
   zap('leapingfire', 'Leaping Fire', 'sorcery', 'R', 3, '3 damage to any creature or player. Whoever was hit may pay RR to send a copy somewhere else.', { fx: (E, s, it) => { const p = it.tgt.k === 'pl' ? it.tgt.p : E.perm(s, it.tgt.i).ctl; E.hurt(s, it, it.tgt, 3); E.askPay(s, { p, cost: 'RR', why: 'Leaping Fire: pay RR to send a copy at something else?', op: 'leap' }); } });
   zap('throwgoblin', 'Throw the Goblin', 'sorcery', 'R', 5, 'Sacrifice a Goblin. 5 damage to any creature or player.', { sacT: 'goblin' });
-  zap('scald', 'Cinder Touch', 'instant', '1R', 3, "3 damage to any creature or player. A creature hit this way can't regenerate this turn.", { fx: (E, s, it) => { const m = it.tgt.k === 'bf' && E.perm(s, it.tgt.i); if (m) m.regen = 0; E.hurt(s, it, it.tgt, 3); } });
+  zap('scald', 'Cinder Touch', 'instant', '1R', 3, "3 damage to any creature or player. A creature hit this way can't regenerate this turn.", { fx: (E, s, it) => { const m = it.tgt.k === 'bf' && E.perm(s, it.tgt.i); if (m) m.noregen = true; E.hurt(s, it, it.tgt, 3); } });
   zap('forgehammer', 'Hammer of the Mountain God', 'sorcery', '1RR', 3, '3 damage to any creature or player.\n2RRR in your upkeep: return this from your graveyard to your hand.', { back: '2RRR' });
   zap('wildburst', 'Wildfire Burst', 'sorcery', 'XR', 0, 'X damage split evenly among any number of creatures and players, rounded down. Each target after the first costs 1 more.', { multi: [1, 9], per: 1, fx: (E, s, it) => { const n = Math.floor(it.x / it.tgts.length); for (const t of it.tgts) E.hurt(s, it, t, n); } });
   add('redmoon', 'Red Moon', 'enchant', '2R', 'Every land that is not basic is a Crag: it taps for red and does nothing else.');
@@ -266,12 +277,12 @@
   lord('swampregent', 'Swamp Regent', '2UBR', 5, 5, 'Demon', "Can't be blocked by a player with a Fen-type land.\nWhenever anyone casts a black spell, you gain 1 life.", { walk: 'B' });
   lord('quietabbot', 'The Quiet Abbot', 'WUG', 2, 2, 'Cleric', 'WUG, tap: no combat damage is dealt this turn.', { ab: [{ name: 'Stop all combat damage', cost: 'WUG', tap: true, ok: s => !s.peace && beforeDamage(s), fx: (E, s) => { s.peace = true; } }] });
   lord('runedragon', 'The Rune Dragon', '2WWUUBB', 7, 7, 'Dragon', 'Flying.\nGets +2/+2 for each blocker after the first.\nYour upkeep: pay WUB or lose it.', { kw: ['fly'], rampage: 2, upkeep: orLose('WUB', 'WUB') });
-  lord('courtdragon', 'Dragon of the Court', '2WWUUGG', 7, 7, 'Dragon', "Flying.\nYour untapped creatures that aren't attacking get +0/+2.\nG: +0/+1 until end of turn.\nYour upkeep: pay WUG or lose it.", { kw: ['fly'], upkeep: orLose('WUG', 'WUG'), stat: (E, s, x, m) => (E.isCr(m) && m.ctl === x.ctl && !m.tapped && !s.atk.includes(m.i) ? [0, 2] : [0, 0]), ab: [{ name: '+0/+1 this turn', cost: 'G', fx: (E, s, it) => { const m = me(E, s, it); if (m) m.et++; } }] });
+  lord('courtdragon', 'Dragon of the Court', '2WWUUGG', 7, 7, 'Dragon', "Flying.\nYour untapped creatures that aren't attacking get +0/+2.\nW: +0/+1 until end of turn.\nYour upkeep: pay WUG or lose it.", { kw: ['fly'], upkeep: orLose('WUG', 'WUG'), stat: (E, s, x, m) => (E.isCr(m) && m.ctl === x.ctl && !m.tapped && !s.atk.includes(m.i) ? [0, 2] : [0, 0]), ab: [{ name: '+0/+1 this turn', cost: 'W', fx: (E, s, it) => { const m = me(E, s, it); if (m) m.et++; } }] });
   lord('plainsdragon', 'Dragon of the Plains', '2WWRRGG', 7, 7, 'Dragon', 'Flying. Tramples.\nYour upkeep: pay WRG or lose it.', { kw: ['fly', 'trample'], upkeep: orLose('WRG', 'WRG') });
   const puff = c => ({ name: `+1/+0 (${c})`, cost: c, fx: (E, s, it) => { const m = me(E, s, it); if (m) m.ep++; } });
   lord('fangdragon', 'The Fanged Tyrant', '2BBRRGG', 7, 7, 'Dragon', 'Flying.\nB, R or G: +1/+0 until end of turn.\nYour upkeep: pay BRG or lose it.', { kw: ['fly'], upkeep: orLose('BRG', 'BRG'), ab: [puff('B'), puff('R'), puff('G')] });
   lord('blacksword', 'Black Blade Bearer', '2WUUB', 0, 0, 'Warrior', 'His strength and toughness equal the number of lands you control.', { dyn: (E, s, m) => { const n = E.landsOf(s, m.ctl); return [n, n]; } });
-  lord('dreamkeeper', 'Keeper of Seven Dreams', '4WU', 4, 1, 'Monk', 'Arrives with seven dreams. Your upkeep, if untapped: gain one back, up to seven.\nSpend a dream: one colorless mana.\nSpend a dream: prevent the next 1 damage to him this turn.', { n: 7, upkeep: (E, s, m) => { if (mineNow(s, m) && !m.tapped && m.n < 7) m.n++; },
+  lord('dreamkeeper', 'Keeper of Seven Dreams', '4WU', 4, 1, 'Monk', 'Arrives with seven dreams. Your upkeep, if he started the turn untapped: gain one back, up to seven.\nSpend a dream: one colorless mana.\nSpend a dream: prevent the next 1 damage to him this turn.', { n: 7, upkeep: (E, s, m) => { if (mineNow(s, m) && m.rested && m.n < 7) m.n++; },
     ab: [{ name: 'Dream of one mana', cost: '', use: 'n', now: true, fx: (E, s, it) => { s.pl[it.ctl].pool.C++; } }, { name: 'Prevent 1 damage to him', cost: '', use: 'n', fx: (E, s, it) => { const m = me(E, s, it); if (m) m.shield = (m.shield || 0) + 1; } }] });
   lord('umberronin', 'The Umber Ronin', 'UBR', 3, 3, 'Warrior', "Auras can't be put on him.\nUBBR, tap: destroy a tapped or blocking creature.", { noaura: true, ab: [{ name: 'Cut down a tapped or blocking creature', cost: 'UBBR', tap: true, tgt: 'tapblock', bad: true, fx: (E, s, it) => E.destroy(s, it.tgt.i) }] });
   lord('twinbrothers', 'The Twin Brother', '4RG', 3, 4, 'Warrior', 'Arrives with his twin, another 3/4. If either leaves play, so does the other.', { arrive: (E, s, m) => { const t = E.token(s, 'twin', m.ctl); t.pair = m.i; m.pair = t.i; } });
@@ -353,6 +364,10 @@
       woodelf: 4, brightfinch: 4, forestguide: 4, greendjinn: 4, forestheart: 3, greatworm: 4, stonerooster: 2, oldwillow: 2,
       suddengrowth: 4, redrage: 1, secondspring: 1, whisperingshelves: 2, beastcall: 1,
       greencharm: 1, orchid: 1, sunloop: 1 } },
+    company: { name: 'Sworn Company', cols: 'W', blurb: 'Weak alone, hard to stop in a band', list: {
+      meadow: 18, borderfort: 1, quarry: 1, forge: 1,
+      bannerman: 4, mesamare: 4, snowknight: 4, frostrider: 4, doorshield: 2, siegetusk: 2, pikesquare: 2, dawnwarden: 3,
+      banner: 4, disarm: 4, unmake: 1, landtithe: 1, pacthelm: 1, palecharm: 1, orchid: 1, sunloop: 1 } },
     dragons: { name: 'Court of Dragons', cols: 'WUBRG', blurb: 'All five colors, all the legends', list: {
       brasscity: 4, greenlagoon: 4, grassyvale: 4, saltmeadow: 2, redmesa: 2, rotwood: 2, burntgrove: 1, drownedfen: 1, grove: 2, meadow: 1, shoal: 1, highcourt: 1, meltingtrail: 1,
       oldking: 1, runedragon: 1, courtdragon: 1, plainsdragon: 1, fangdragon: 1, blacksword: 1, umberronin: 1, captivequeen: 1, quietabbot: 1, kindhippo: 1, dreamkeeper: 1, swampregent: 1,

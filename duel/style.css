@@ -107,6 +107,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .zt { display: flex; justify-content: space-between; padding: 8px 0 7px; border-bottom: 1px solid #a58f62; font-weight: 700; } .zt span { font-size: 21px; line-height: 1; }
 .zr { white-space: pre-line; padding-top: 9px; line-height: 1.38; min-height: 34px; }
 .now { color: var(--sub); font-size: 14.5px; }
+.era { color: var(--sub); font-size: 13.5px; margin: 8px 2px 0; }
+.cut { display: flex; align-items: center; gap: 10px; } .cut span { flex: 1; min-width: 0; } .cut b, .cut small { display: block; } .cut small { color: var(--sub); } .cut em { font: inherit; font-weight: 700; font-size: 20px; width: 30px; text-align: center; } .cut button { width: 48px; height: 46px; border-radius: 11px; background: #3a2f21; text-align: center; font-size: 24px; font-weight: 700; } .cut button:disabled { opacity: .35; }
 .xrow { display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 25px; font-weight: 700; } .xrow button { width: 52px; height: 48px; border-radius: 11px; background: #3a2f21; text-align: center; }
 .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
 .pk { position: relative; background: var(--panel); border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1.5px var(--rail); }
