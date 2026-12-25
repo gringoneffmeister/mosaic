@@ -338,7 +338,7 @@
       claywalker: 4, tripod: 3, sleepinggiant: 1, dreadengine: 1, ironram: 2,
       smokemask: 1, debtengine: 1, candlerack: 1, foolshood: 1, crackeddiamond: 1, barbedquiver: 1, winterstone: 1, tumblingmoon: 1, sunloop: 1, bluecharm: 1, redcharm: 1, frostengine: 1,
       borrowed: 1, recast: 1, splitflame: 1, hotanswer: 1, ruststorm: 1, rockrain: 1, sackcity: 1, glacierbreak: 1, groundshaker: 1, forgehammer: 1, skyfire: 3, duneefreet: 2 } },
-    patrol: { name: 'Dawn Patrol', cols: 'W', blurb: 'Small, fast white creatures under a banner', list: { meadow: 17, borderfort: 1, quarry: 1, forge: 2, pridecub: 4, whitehand: 4, oathknight: 4, stormkite: 3, dawnwarden: 2, streetpreacher: 2, disarm: 4, banner: 4, unmake: 2, landtithe: 2, scorchedmap: 1, scales: 1, greatcrusade: 1, brightanswer: 1, banish: 1, palecharm: 1, orchid: 1, sunloop: 1 } },
+    patrol: { name: 'Dawn Patrol', cols: 'W', blurb: 'Small, fast white creatures under a banner', list: { meadow: 17, borderfort: 1, quarry: 1, forge: 2, pridecub: 4, bannerman: 4, whitehand: 4, oathknight: 4, mesamare: 3, stormkite: 3, dawnwarden: 2, disarm: 4, banner: 4, unmake: 1, landtithe: 2, banish: 1, palecharm: 1, orchid: 1, sunloop: 1 } },
     keep: { name: 'Angel Keep', cols: 'W', blurb: 'Hold the walls, then win from the sky', list: {
       meadow: 20, borderfort: 1, quarry: 1, forge: 2,
       dawnwarden: 4, stormkite: 4, streetpreacher: 3, goldenavatar: 1, relicdigger: 1,
