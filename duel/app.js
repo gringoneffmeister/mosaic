@@ -10,48 +10,69 @@
   let ui = {}, run = 0, busy = false, lifeWas = [20, 20];
   const fresh = () => ({ aim: null, atk: null, blk: null, sel: null, through: 0, done: 0, burnOk: false, note: '' });
 
+  /* ---------- your own card names, kept on this device only ---------- */
+  const OWN = Object.fromEntries(Object.values(C).map(d => [d.id, [d.name, d.text]]));
+  let rename = null; // [pattern, map]
+  const tr = t => (rename && t ? t.replace(rename[0], m => rename[1][m]) : t);
+  function useNames(map) {
+    const byName = Object.fromEntries(Object.entries(OWN).map(([id, [n]]) => [n, id])), ok = Object.keys(map || {}).filter(n => byName[n]).sort((a, b) => b.length - a.length);
+    rename = ok.length ? [new RegExp('\\b(?:' + ok.map(n => n.replace(/[^\w\s]/g, '\\$&')).join('|') + ')\\b', 'g'), map] : null;
+    for (const id in OWN) { C[id].name = tr(OWN[id][0]); C[id].text = tr(OWN[id][1]); }
+    return ok.length;
+  }
+  const parseNames = t => Object.fromEntries(t.split(/\r?\n/).map(l => l.split('=').map(x => x.trim().replace(/[<>&"]/g, '').slice(0, 40))).filter(a => a.length === 2 && a[0] && a[1]));
+  useNames(read('names'));
+
   /* ---------- bits of markup ---------- */
-  const COLN = { W: 'white', U: 'blue', B: 'black', R: 'red', C: 'colorless' };
+  const COLN = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', C: 'colorless', A: 'artifact-only' };
   const pip = (c, t = '') => `<i class="pip ${COLN[c] ? 'p' + c : 'pn'}">${COLN[c] ? t : c}</i>`;
   const cost = d => (d.t === 'land' ? '' : [...d.cost].map(c => pip(c)).join(''));
-  const key = d => { const c = d.t === 'land' ? (d.mana.length > 1 ? d.mana[0] : d.mana) : d.col[0] || 'C'; return `--k:var(--${c})`; };
-  const pic = d => `<img src="art/${d.id}.jpg" alt="" draggable="false">`;
+  const key = d => { const c = d.t === 'land' ? (d.mana || 'C').replace(/^C(?=.)/, '')[0] : d.col[0] || 'C'; return `--k:var(--${c})`; };
+  const pic = d => `<img src="art/${d.pic || d.id}.jpg" alt="" draggable="false">`;
   const KIND = { land: 'Land', creature: 'Creature', artifact: 'Artifact', enchant: 'Enchantment', aura: 'Enchantment on a creature', instant: 'Instant · any time', sorcery: 'Sorcery · your main phase' };
-  const landPip = d => (d.mana.length > 1 ? `<i class="pip split" style="--a:var(--${d.mana[0]});--b:var(--${d.mana[1]})"></i>` : pip(d.mana));
+  const landPip = d => (!d.mana ? '' : d.mana.length > 2 ? `<i class="pip any" style="--a:var(--${d.mana[0]});--b:var(--${d.mana[1]});--c:var(--${d.mana[2]});--d:var(--${d.mana[3] || d.mana[0]})"></i>` : d.mana.length > 1 ? `<i class="pip split" style="--a:var(--${d.mana[0]});--b:var(--${d.mana[1]})"></i>` : pip(d.mana));
   const cardName = t => (t.k === 'pl' ? (t.p === ME ? 'you' : 'the computer') : t.k === 'gy' ? E.def(g, t.id).name : t.k === 'st' ? (g.stack.find(x => x.i === t.i) || { d: {} }).d.name : (t.i !== undefined && E.perm(g, t.i) ? (E.perm(g, t.i).ctl === ME ? 'your ' : '') + E.perm(g, t.i).d.name : ''));
 
   /* ---------- home ---------- */
+  const FACE = { tide: 'dawnwarden', ember: 'emberwyrm', wild: 'forestheart', order: 'blackhand', deep: 'oldman', brass: 'tripod', dragons: 'runedragon' };
   function home() {
     run++; busy = false; g = null; close();
-    const saved = read('game');
+    let saved = read('game'); if (saved && saved.v !== 2) { write('game', null); saved = null; } // from before the big card set
     app.innerHTML = `<div class="home"><a href="../">‹ All games</a>
       <img class="hero" src="art/orchid.jpg" alt="">
       <h1>Midnight Orchid</h1><p>A wizards' duel, the old-school way. Play lands, summon creatures, throw fire. Take the computer from 20 life to nothing.</p>
       <h2>Your deck</h2><div class="decks">${Object.entries(DECKS).map(([k, d]) => `<button class="deck ${opt.deck === k ? 'on' : ''}" data-a="deck" data-v="${k}" aria-pressed="${opt.deck === k}">
-        <img src="art/${k === 'tide' ? 'dawnwarden' : 'emberwyrm'}.jpg" alt=""><div><b>${d.name}</b><small>${[...d.cols].map(c => pip(c)).join('')} ${d.blurb}</small></div></button>`).join('')}</div>
+        <img src="art/${FACE[k]}.jpg" alt=""><div><b>${d.name}</b><small>${[...d.cols].map(c => pip(c)).join('')} ${d.blurb}</small></div></button>`).join('')}</div>
       <h2>Computer</h2><div class="seg">${['easy', 'medium', 'hard'].map(l => `<button class="${opt.level === l ? 'on' : ''}" data-a="level" data-v="${l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div>
-      <div class="stackb">${saved ? '<button class="btn go" data-a="resume">Continue your duel</button>' : ''}<button class="btn ${saved ? '' : 'go'}" data-a="start">New duel</button><button class="btn" data-a="rules">How to play</button></div>
+      <div class="stackb">${saved ? '<button class="btn go" data-a="resume">Continue your duel</button>' : ''}<button class="btn ${saved ? '' : 'go'}" data-a="start">New duel</button><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="names">Card names</button></div>
       ${rec.won + rec.lost ? `<p style="margin-top:16px;text-align:center">Won ${rec.won} · Lost ${rec.lost}</p>` : ''}</div>`;
   }
   function start() {
     run++; busy = false;
-    const seed = crypto.getRandomValues(new Uint32Array(1))[0], foe = opt.deck === 'tide' ? 'ember' : 'tide';
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0], others = Object.keys(DECKS).filter(k => k !== opt.deck), foe = others[(seed >>> 1) % others.length];
     g = E.newGame({ seed, decks: [opt.deck, foe], first: seed & 1 });
-    g.level = opt.level; ui = fresh(); lifeWas = [20, 20];
+    g.level = opt.level; g.v = 2; ui = fresh(); lifeWas = [20, 20];
     ui.note = g.active === ME ? 'You go first.' : 'The computer goes first.';
+    ui.note = `The computer plays ${DECKS[foe].name}. ` + ui.note;
     loop();
   }
-  function resume() { try { g = E.unpack(JSON.stringify(read('game'))); } catch { write('game', null); return home(); } run++; busy = false; ui = fresh(); lifeWas = g.pl.map(P => P.life); loop(); }
+  function resume() { try { const j = read('game'); if (j.v !== 2) throw 0; g = E.unpack(JSON.stringify(j)); } catch { write('game', null); return home(); } run++; busy = false; ui = fresh(); lifeWas = g.pl.map(P => P.life); loop(); }
   const save = () => write('game', g && g.over === null ? JSON.parse(E.pack(g)) : null);
 
   /* ---------- when do you get asked? ---------- */
-  const QUIET = ['pact', 'quarry'];
+  // Abilities that are nearly always possible: they wait for you, the game doesn't stop to offer them.
+  const QUIET = ['pact', 'quarry', 'ashenorb', 'bonevalley', 'dreamkeeper', 'kindhippo', 'foolshood', 'candlerack', 'blackreservoir', 'smokemask', 'relicdigger', 'market', 'meltingtrail', 'slowriver', 'borderfort', 'tumblingmoon', 'forgetmill', 'oldwillow'];
+  const UPKEEP = ['lookingglass', 'sleepinggiant'];
   function real(o) { // an option worth stopping for
-    if (o.a === 'mana' || o.a === 'land') return false;
+    if (['mana', 'land', 'guide', 'bleed'].includes(o.a)) return false;
+    if (o.a === 'gy') return true;
     const d = o.a === 'cast' ? E.def(g, o.id) : E.perm(g, o.i).d, bad = o.a === 'cast' ? d.bad : d.ab[o.n].bad;
     if (o.a === 'use' && QUIET.includes(d.id)) return false;
+    const top = g.stack[g.stack.length - 1];
+    if (d.id === 'fireward') return top ? top.col.includes('R') : g.atk.some(i => E.colOf(E.perm(g, i)).includes('R'));
+    if (d.id === 'goldenavatar' && o.a === 'use') return !!top || g.atk.includes(o.i) || g.blk[o.i] !== undefined;
     const mine = t => (t.k === 'pl' ? t.p === ME : t.k === 'bf' ? E.perm(g, t.i).ctl === ME : t.k === 'st' ? g.stack.find(x => x.i === t.i).ctl === ME : false);
-    return !(bad && !g.stack.length && o.targets.every(mine));
+    return !(bad && !g.stack.length && o.targets && o.targets.every(mine));
   }
   function skip() { // pass for the player?
     const q = g.pend, my = g.active === ME, top = g.stack[g.stack.length - 1];
@@ -60,7 +81,8 @@
     if (top) return top.ctl === ME || ui.through === g.turn || !E.options(g, ME).some(real);
     if (my && ui.done === g.turn) return true;
     if (my && g.step === 'main1') return false;
-    if (my && g.step === 'main2') return !E.options(g, ME).some(o => o.a === 'land' || o.a === 'cast' || o.a === 'use');
+    if (my && g.step === 'main2') return !E.options(g, ME).some(o => o.a === 'land' || o.a === 'cast' || (o.a === 'use' && (real(o) || ['pact', 'quarry'].includes(E.perm(g, o.i).d.id))));
+    if (my && g.step === 'upkeep') return !E.options(g, ME).some(o => o.a === 'gy' || (o.a === 'use' && UPKEEP.includes(E.perm(g, o.i).d.id)));
     if (ui.through === g.turn) return true;
     if (my ? g.step === 'block' : ['attack', 'block', 'end'].includes(g.step)) return !E.options(g, ME).some(real);
     return true;
@@ -91,11 +113,12 @@
     busy = false;
     save(); draw();
     if (g.over !== null) finish();
-    else if (g.pend.type === 'choose' || g.pend.type === 'order') chooser();
+    else ask();
   }
   function note(since) { const l = g.log.filter(x => x.n > since && !/starts a turn/.test(x.m)).slice(-3).map(x => line(x)); if (l.length) ui.note = l.join('. ') + '.'; }
-  const line = l => { const you = l.p === ME; if (/( resolves| dies| grows| is destroyed| is countered| has no target left)$/.test(l.m) || /^Mirror|blocks /.test(l.m)) return l.m;
-    return you ? 'You ' + l.m.replace(/^(\w+?)(es|s)\b/, (m, a, b) => ({ goes: 'go', discards: 'discard', uses: 'use', takes: 'take', gives: 'give', has: 'have', had: 'had', loses: 'lose' }[m] || a + (b === 'es' ? 'e' : ''))) : 'Computer ' + l.m; };
+  const line = l => { const you = l.p === ME; if (/( resolves| dies| grows| regenerates| is destroyed| is countered| has no target left|only one can be in play)$/.test(l.m) || / (becomes|blocks) /.test(l.m)) return l.m;
+    return you ? 'You ' + l.m.replace(/^(\w+?)(es|s)\b/, (m, a, b) => ({ goes: 'go', discards: 'discard', uses: 'use', takes: 'take', gives: 'give', has: 'have', had: 'had', loses: 'lose', is: 'are', does: 'do' }[m] || a + (b === 'es' ? 'e' : ''))) : 'Computer ' + l.m; };
+  function ask() { const t = g.pend.type; if (t === 'choose' || t === 'order') chooser(); else if (t === 'pay') payer(); else if (t === 'aim') aimer(); }
   function send(mv) {
     const logged = g.logn;
     try { E.act(g, ME, mv); } catch (e) { toast(e.message[0].toUpperCase() + e.message.slice(1)); return; }
@@ -106,7 +129,7 @@
   /* ---------- the table ---------- */
   const lit = t => ui.aim && ui.aim.targets.some(x => E.same(x, t));
   function creature(m) {
-    const p = E.pow(g, m), t = E.tou(g, m), b = [m.anim ? 2 : m.d.p, m.anim ? 2 : m.d.th], q = g.pend || {};
+    const p = E.pow(g, m), t = E.tou(g, m), b = m.anim ? [2, 2] : m.d.dyn ? m.d.dyn(E, g, m) : [m.d.p, m.d.th], q = g.pend || {};
     const cls = ['cr'], mine = m.ctl === ME; let tag = '';
     if (m.tapped) cls.push('tap');
     if (lit({ k: 'bf', i: m.i })) cls.push('lit'); else if (ui.aim) cls.push('dimmed');
@@ -117,14 +140,16 @@
     if (ui.blk && ui.sel === m.i) { cls.push('lit'); tag = 'block which?'; }
     if (ui.blk && ui.sel === null && mine && on === undefined && q.type === 'block' && E.blockers(g).includes(m)) cls.push('lit');
     if (ui.blk && ui.sel !== null && g.atk.includes(m.i) && E.canBlock(g, E.perm(g, ui.sel), m)) cls.push('lit');
-    if (!tag && m.sick && !E.has(m, 'haste') && mine && g.active === ME) tag = 'just arrived';
-    if (!tag && g.bf.some(a => a.on === m.i && a.d.steals)) tag = 'on strings';
+    if (!tag && m.sick && !E.has(g, m, 'haste') && mine && g.active === ME) tag = 'just arrived';
+    if (ui.aim && ui.aim.got && ui.aim.got.some(t => t.i === m.i && t.k === 'bf')) { cls.push('atk'); tag = 'chosen'; }
+    if (!tag && g.holds.some(h => h.on === m.i)) tag = mine ? 'under your sway' : 'under its sway';
+    if (!tag && m.brief) tag = 'gone at end of turn';
     return `<button class="${cls.join(' ')}" style="${key(m.anim ? { t: 'artifact', col: '' } : m.d)}" data-a="perm" data-i="${m.i}">${pic(m.d)}<b>${m.d.name}</b><span class="pt ${m.dmg ? 'hurt' : p > b[0] || t > b[1] ? 'up' : ''}">${p}/${t - m.dmg}</span>${tag ? `<span class="tag">${tag}</span>` : ''}</button>`;
   }
   function strip(p) { // lands counted by kind, everything else as small tiles
     const kinds = {}, rest = [];
     for (const m of E.mine(g, p)) { if (E.isCr(m)) continue; if (m.d.t === 'land' && !(ui.aim && lit({ k: 'bf', i: m.i }))) (kinds[m.d.id] = kinds[m.d.id] || []).push(m); else rest.push(m); }
-    const l = Object.values(kinds).map(a => { const up = a.filter(m => !m.tapped), m = up[0] || a[0]; return `<button class="ld ${up.length ? '' : 'out'}" style="${key(m.d)}" data-a="perm" data-i="${m.i}" aria-label="${m.d.name}: ${up.length} of ${a.length} untapped">${landPip(m.d)}${m.d.basic || m.d.mana.length > 1 ? '' : `<small>${m.d.name.split(' ').pop()}</small>`}${up.length}<small>of ${a.length}</small></button>`; });
+    const l = Object.values(kinds).map(a => { const up = a.filter(m => !m.tapped), m = up[0] || a[0]; return `<button class="ld ${up.length ? '' : 'out'}" style="${key(m.d)}" data-a="perm" data-i="${m.i}" aria-label="${m.d.name}: ${up.length} of ${a.length} untapped">${landPip(m.d)}${m.d.basic || (m.d.lt && m.d.mana.length > 1) ? '' : `<small>${m.d.name.split(' ').pop()}</small>`}${up.length}<small>of ${a.length}</small></button>`; });
     const o = rest.map(m => { const h = m.on !== null && E.perm(g, m.on); return `<button class="th ${m.tapped ? 'tap' : ''} ${lit({ k: 'bf', i: m.i }) ? 'lit' : ui.aim ? 'dimmed' : ''}" style="${key(m.d)}" data-a="perm" data-i="${m.i}">${pic(m.d)}${m.d.name}${h ? ' → ' + h.d.name.split(' ').pop() : ''}</button>`; });
     return `<div class="strip">${(ui.aim ? o.concat(l.map(x => x.replace('class="ld', 'class="dimmed ld'))) : l.concat(o)).join('')}</div>`;
   }
@@ -138,15 +163,15 @@
   function middle() {
     const top = g.stack[g.stack.length - 1];
     if (!top) return `<div class="mid"><span class="say">${ui.note || (g.over !== null ? '' : g.active === ME ? 'Your turn.' : 'The computer is playing.')}</span></div>`;
-    const ab = top.id === undefined ? top.d.ab[top.n] : null;
-    return `<button class="mid ${top.ctl === FOE ? 'foe' : ''} ${lit({ k: 'st', i: top.i }) ? 'lit' : ''}" data-a="stack">${pic(top.d)}<span><small>${top.ctl === ME ? 'You' : 'Computer'} ${ab ? 'use' : 'cast'}${top.ctl === ME ? '' : 's'}${g.stack.length > 1 ? ` · ${g.stack.length - 1} more waiting` : ''}</small><b>${top.d.name}${top.x ? ` for ${top.x}` : ''}</b>${ab ? ': ' + ab.name : ''}${top.tgt ? ` → ${cardName(top.tgt)}` : ''}</span></button>`;
+    const ab = !top.sp ? top.d.ab[top.n] : null;
+    return `<button class="mid ${top.ctl === FOE ? 'foe' : ''} ${lit({ k: 'st', i: top.i }) ? 'lit' : ''}" data-a="stack">${pic(top.d)}<span><small>${top.ctl === ME ? 'You' : 'Computer'} ${ab ? 'use' : 'cast'}${top.ctl === ME ? '' : 's'}${g.stack.length > 1 ? ` · ${g.stack.length - 1} more waiting` : ''}</small><b>${top.d.name}${top.x ? ` for ${top.x}` : ''}</b>${ab ? ': ' + tr(ab.name) : ''}${top.tgts ? ` → ${top.tgts.map(cardName).join(', ')}` : top.tgt ? ` → ${cardName(top.tgt)}` : ''}</span></button>`;
   }
   function forecast(mv) { // what this fight does if nobody casts anything
     const w = E.clone(g, true), before = w.pl.map(P => P.life);
     E.act(w, ME, mv);
     for (let k = 0; k < 20 && w.over === null && ['attack', 'block', 'damage'].includes(w.step); k++) {
       const q = w.pend;
-      if (q.type === 'block' || q.type === 'choose') break;
+      if (q.type !== 'act' && q.type !== 'order') break;
       E.act(w, q.p, q.type === 'order' ? { a: 'order', ids: q.opts } : { a: 'pass' });
     }
     const dead = p => g.bf.filter(m => m.ctl === p && E.isCr(m) && !w.bf.some(x => x.i === m.i)).map(m => m.d.name), bits = [], a = dead(ME), b = dead(FOE), d = before[ME] - w.pl[ME].life;
@@ -158,14 +183,15 @@
   function prompt() { // the line above the buttons, and the buttons
     const q = g.pend, b = (t, a, go, dis) => `<button class="btn ${go ? 'go' : ''}" data-a="${a}" ${dis ? 'disabled' : ''}>${t}</button>`;
     if (g.over !== null) return ['', b('See result', 'result', 1)];
-    if (ui.aim) return [`${ui.aim.name}: tap a target.`, b('Cancel', 'cancel')];
+    if (ui.aim) { const a = ui.aim, n = a.got ? a.got.length : 0; return [a.got ? `${a.name}: tap ${a.multi[0] === a.multi[1] ? a.multi[0] : `up to ${a.multi[1]}`} target${a.multi[1] > 1 ? 's' : ''}.` : a.forced ? a.name : `${a.name}: tap a target.`, (a.got ? b(`Done (${n})`, 'aimed', 1, n < a.multi[0]) : '') + (a.forced ? '' : b('Cancel', 'cancel'))]; }
     if (busy || q.p === FOE) return [g.active === ME ? '' : "Computer's turn", b('…', '', 0, 1)];
     if (q.type === 'attack') { ui.atk = ui.atk || E.attackers(g).filter(m => m.d.must).map(m => m.i); const n = ui.atk.length, sum = ui.atk.reduce((a, i) => a + E.pow(g, E.perm(g, i)), 0);
       return [n ? `Attacking for ${sum}.` : 'Tap the creatures that attack.', b(n ? `Attack with ${n}` : 'No attack', 'attack', 1) + (n ? '' : b('All of them', 'all'))]; }
     if (q.type === 'block') { ui.blk = ui.blk || {}; return [ui.sel !== null ? `Tap the attacker ${E.perm(g, ui.sel).d.name} should block.` : forecast({ a: 'block', map: ui.blk }), b(Object.keys(ui.blk).length ? 'Confirm blocks' : 'No blocks', 'block', 1) + (Object.keys(ui.blk).length ? b('Clear', 'clear') : '')]; }
-    if (q.type !== 'act') return [q.why || '', b('Choose', 'choose', 1)];
+    if (q.type !== 'act') return [tr(q.why) || '', b('Choose', 'choose', 1)];
     if (g.stack.length) return ['Respond? Gold cards can be played now.', b('Let it happen', 'pass', 1) + b('Let all through this turn', 'through')];
-    const pool = Object.values(g.pl[ME].pool).reduce((a, n) => a + n, 0), warn = pool ? `Unused mana burns you for ${pool} when you move on.` : '';
+    const pool = Object.values(g.pl[ME].pool).reduce((a, n) => a + n, 0), warn = g.pl[ME].bleed ? 'Tap your life total to turn life into mana.' : pool ? `Unused mana burns you for ${pool} when you move on.` : '';
+    if (g.active === ME && g.step === 'upkeep') return ['Start of your turn: use something before you draw?', b('Go on', 'pass', 1)];
     if (g.active === ME && g.step === 'main1') { const can = E.attackers(g).length; return [warn, can ? b('Go to combat', 'pass', 1) + b('End turn', 'end') : b('End turn', 'end', 1)]; }
     if (g.active === ME && g.step === 'main2') return [warn || 'After combat: anything else to play?', b('End turn', 'end', 1)];
     const when = { attack: 'before blocks', block: 'before damage', end: "end of computer's turn" }[g.step];
@@ -189,35 +215,58 @@
   /* ---------- sheets ---------- */
   function sheet(html) { veil.innerHTML = `<div class="sheet" role="dialog">${html}</div>`; veil.hidden = false; }
   function close() { veil.hidden = true; veil.innerHTML = ''; }
-  const face = (d, m) => `<div class="zoom" style="${key(d)}"><div class="zh">${d.name}<span>${d.t === 'land' ? landPip(d) : cost(d)}</span></div>${pic(d)}<div class="zt">${KIND[d.t]}${d.sub ? ' · ' + d.sub : ''}${d.t === 'creature' ? `<span>${m ? E.pow(g, m) + ' / ' + E.tou(g, m) : d.copy ? '' : d.p + ' / ' + d.th}</span>` : ''}</div><div class="zr">${d.text}</div></div>`;
+  const face = (d, m) => `<div class="zoom" style="${key(d)}"><div class="zh">${d.name}<span>${d.t === 'land' ? landPip(d) : cost(d)}</span></div>${pic(d)}<div class="zt">${d.t === 'land' && d.basic ? 'Basic land' : KIND[d.t]}${d.sub ? ' · ' + d.sub : ''}${d.t === 'creature' ? `<span>${m ? E.pow(g, m) + ' / ' + E.tou(g, m) : d.copy ? '' : d.dyn ? '★ / ★' : (d.p + (d.ctr || 0)) + ' / ' + (d.th + (d.ctr || 0))}</span>` : ''}</div><div class="zr">${d.text}</div></div>`;
   let sx = 1;
+  const xrow = o => `<div class="xrow"><button data-a="x" data-v="-1">−</button><span>X = ${sx}</span><button data-a="x" data-v="1">+</button></div>`;
+  let redo = null; // redraws the open sheet after X changes
+  function setX(o) { sx = Math.max(o.minX, Math.min(sx, o.maxX)); }
   function handCard(id) {
-    const d = E.def(g, id), o = !busy && E.options(g, ME).find(o => o.id === id);
-    if (o && o.maxX) sx = Math.min(sx, o.maxX);
+    const d = E.def(g, id), os = busy ? [] : E.options(g, ME).filter(o => o.id === id), xo = os.find(o => o.maxX !== undefined);
+    if (xo) setX(xo);
+    redo = () => handCard(id);
     let why = '';
-    if (!o && !busy && g.pend && g.pend.p === ME && g.pend.type === 'act') why = d.t === 'land' ? (g.pl[ME].landed ? 'You already played a land this turn.' : 'Lands are played in your main phase.') : d.t !== 'instant' && (g.active !== ME || g.stack.length || !/main/.test(g.step)) ? 'Only in your own main phase.' : !E.payment(g, ME, d.cost, d.cost.includes('X') ? 1 : 0) ? 'Not enough mana.' : 'Nothing to aim it at right now.';
-    sheet(face(d) + (o && o.maxX ? `<div class="xrow"><button data-a="x" data-v="-1" data-i="${id}">−</button><span>X = ${sx}</span><button data-a="x" data-v="1" data-i="${id}">+</button></div>` : '') + (why ? `<p class="now">${why}</p>` : '') +
-      `<div class="btns">${o ? `<button class="btn go" data-a="playcard" data-i="${id}">${d.t === 'land' ? 'Play this land' : o.targets ? 'Cast: pick a target' : 'Cast'}</button>` : ''}<button class="btn" data-a="close">Close</button></div>`);
+    if (!os.length && !busy && g.pend && g.pend.p === ME && g.pend.type === 'act') why = d.t === 'land' ? (g.pl[ME].lands ? 'You already played a land this turn.' : 'Lands are played in your main phase.') : d.t !== 'instant' && (g.active !== ME || g.stack.length || !/main/.test(g.step)) ? 'Only in your own main phase.' : !E.payment(g, ME, d.cost, d.cost.includes('X') ? 1 : 0, E.how(d)) ? 'Not enough mana.' : d.sacT ? 'Nothing to sacrifice or aim at right now.' : 'It would do nothing right now.';
+    const label = o => (o.a === 'land' ? 'Play this land' : o.a === 'guide' ? `Remove it for ${pip('G')}` : o.pitches ? 'Pay with 1 life and a card' : o.sacs ? 'Cast: pick a sacrifice' : o.targets ? `Cast: pick ${o.multi && o.multi[1] > 1 ? 'targets' : 'a target'}` : 'Cast');
+    sheet(face(d) + (xo ? xrow(xo) : '') + (why ? `<p class="now">${why}</p>` : '') + `<div class="btns">${os.map((o, k) => `<button class="btn ${k ? '' : 'go'}" data-a="playcard" data-i="${id}" data-k="${k}">${label(o)}</button>`).join('')}<button class="btn" data-a="close">Close</button></div>`);
   }
   function permCard(i) {
+    redo = () => permCard(i);
     const m = E.perm(g, i); if (!m) return;
     const opts = busy || !g.pend || g.pend.p !== ME ? [] : E.options(g, ME).filter(o => o.i === i), now = [];
-    if (E.isCr(m)) { now.push(m.dmg ? `${m.dmg} damage this turn` : 'undamaged', m.tapped ? 'tapped' : 'untapped'); if (m.ctr) now.push(`${m.ctr} +1/+1 counter${m.ctr > 1 ? 's' : ''}`); if (m.sick && !E.has(m, 'haste')) now.push("can't attack until its controller's next turn"); } else now.push(m.tapped ? 'tapped' : 'untapped');
-    if (g.cards[m.id].d !== m.d.id) now.push('really a Mirror Twin');
-    const b = opts.flatMap(o => (o.a === 'mana' ? [...m.d.mana].map(c => `<button class="btn" data-a="mana" data-i="${i}" data-c="${c}">${m.d.once ? 'Sacrifice' : 'Tap'} for ${pip(c)}${m.d.amt > 1 ? ' ×' + m.d.amt : ''}</button>`) : [`<button class="btn go" data-a="use" data-i="${i}" data-n="${o.n}">${m.d.ab[o.n].name}</button>`]));
-    sheet(face(m.d, m) + `<p class="now">${m.ctl === ME ? 'Yours' : "Computer's"}: ${now.join(', ')}.</p>${b.length ? `<div class="stackb" style="margin:0">${b.join('')}</div>` : ''}<button class="btn" data-a="close">Close</button>`);
+    if (E.isCr(m)) { now.push(m.dmg ? `${m.dmg} damage this turn` : 'undamaged', m.tapped ? 'tapped' : 'untapped'); if (m.ctr) now.push(`${Math.abs(m.ctr)} ${m.ctr > 0 ? '+1/+1' : '-1/-1'} counter${Math.abs(m.ctr) > 1 ? 's' : ''}`); if (m.d.id === 'dreamkeeper') now.push(`${m.n} dreams`); if (m.sick && !E.has(g, m, 'haste')) now.push("can't attack until its controller's next turn"); } else now.push(m.tapped ? 'tapped' : 'untapped');
+    if (m.d.id === 'barbedquiver') now.push(`${m.n} arrows`);
+    if (m.pick) now.push(`against ${COLN[m.pick]}`);
+    if (m.on !== null && E.perm(g, m.on)) now.push('on ' + E.perm(g, m.on).d.name);
+    if (m.masked && m.ctl === ME) now.push('really ' + C[m.masked].name);
+    if (!m.masked && g.cards[m.id].d !== m.d.id) now.push('really a ' + C[g.cards[m.id].d].name);
+    const xo = opts.find(o => o.maxX !== undefined); if (xo) setX(xo);
+    const b = opts.flatMap(o => (o.a === 'mana' ? [...E.manaOf(g, m)].map(c => `<button class="btn" data-a="mana" data-i="${i}" data-c="${c}">${m.d.once ? 'Sacrifice' : 'Tap'} for ${pip(c)}${E.yields(g, m, c)[m.d.only ? 'A' : c] > 1 ? ' ×' + E.yields(g, m, c)[m.d.only ? 'A' : c] : ''}</button>`) : [`<button class="btn go" data-a="use" data-i="${i}" data-n="${o.n}">${tr(m.d.ab[o.n].name)}${m.d.ab[o.n].cost ? ' · ' + [...m.d.ab[o.n].cost].map(c => pip(c)).join('') : ''}</button>`]));
+    sheet(face(m.d, m) + (xo ? xrow(xo) : '') + `<p class="now">${m.ctl === ME ? 'Yours' : "Computer's"}: ${now.join(', ')}.</p>${b.length ? `<div class="stackb" style="margin:0">${b.join('')}</div>` : ''}<button class="btn" data-a="close">Close</button>`);
   }
   let picks = [];
+  const cardBtn = (d, a, i, more = '', cls = '') => `<button class="pk ${cls}" data-a="${a}" data-i="${i}">${pic(d)}<b>${d.name}</b>${more}</button>`;
   function chooser() {
-    const q = g.pend, ord = q.type === 'order', n = ord ? q.opts.length : q.n, d = o => (ord || q.zone === 'bf' ? E.perm(g, o).d : E.def(g, o));
-    let opts = q.opts.slice();
-    if (q.zone === 'lib') { const seen = new Set(); opts = opts.sort((a, b) => (d(a).name < d(b).name ? -1 : 1)).filter(o => !seen.has(d(o).id) && seen.add(d(o).id)); }
-    sheet(`<h3>${ord ? `${E.perm(g, q.atk).d.name} is blocked by ${n}. Which takes damage first?` : q.why}</h3><div class="picks">${opts.map(o => { const k = picks.indexOf(o); return `<button class="pk ${k >= 0 ? 'on' : ''}" data-a="pick" data-i="${o}">${pic(d(o))}<b>${d(o).name}</b>${k >= 0 ? `<i>${k + 1}</i>` : ''}</button>`; }).join('')}</div>
-      <button class="btn go" data-a="picked" ${picks.length === n ? '' : 'disabled'}>${picks.length === n ? 'Done' : `Pick ${n - picks.length} more`}</button><button class="btn" data-a="close">Look at the table</button>`);
+    const q = g.pend, ord = q.type === 'order', n = ord ? q.opts.length : q.n, min = ord ? n : q.min === undefined ? n : q.min, d = o => (ord || q.zone === 'bf' ? E.perm(g, o).d : E.def(g, o));
+    let opts = q.opts.slice(), left = picks.length;
+    if (q.zone === 'lib') { opts.sort((a, b) => (d(a).name < d(b).name ? -1 : 1)); if (n === 1) { const seen = new Set(); opts = opts.filter(o => !seen.has(d(o).id) && seen.add(d(o).id)); } }
+    const num = o => { const k = picks.indexOf(o); return k >= 0 ? `<i>${k + 1}</i>` : ''; };
+    const cells = q.zone === 'color' ? opts.map(o => `<button class="pk col ${picks.includes(o) ? 'on' : ''}" data-a="pick" data-i="${o}">${pip(o)}<b>${COLN[o]}</b></button>`) : opts.map(o => cardBtn(d(o), 'pick', o, num(o), picks.includes(o) ? 'on' : ''));
+    const rest = (q.show || []).filter(o => !opts.includes(o)).map(o => cardBtn(d(o), 'peek', o, '', 'off'));
+    sheet(`<h3>${ord ? `${E.perm(g, q.atk).d.name} is blocked by ${n}. Which takes damage first?` : tr(q.why)}</h3><div class="picks">${cells.concat(rest).join('')}</div>
+      <button class="btn go" data-a="picked" ${left >= min ? '' : 'disabled'}>${left < min ? `Pick ${min - left} more` : left || !n ? 'Done' : 'None'}</button><button class="btn" data-a="close">Look at the table</button>`);
   }
+  function payer() {
+    const q = g.pend, k = q.cost ? (q.cost === 'X' ? pip(String(q.x)) : [...q.cost].filter(c => c !== '0').map(c => pip(c)).join('')) : q.life ? `${q.life} life` : '';
+    sheet(`<h3>${tr(q.why)}</h3>${q.show ? `<div class="picks">${q.show.map(id => cardBtn(E.def(g, id), 'peek', id)).join('')}</div>` : ''}<button class="btn go" data-a="paid" data-v="1">${k ? `Pay ${k}` : 'Yes'}</button><button class="btn" data-a="paid" data-v="">No</button><button class="btn" data-a="close">Look at the table</button>`);
+  }
+  function aimer() { const q = g.pend; startAim({ a: 'aim' }, { targets: q.targets }, tr(q.why), true); }
+  let one = null;
+  function pickOne(title, cells, f) { one = f; sheet(`<h3>${title}</h3><div class="picks">${cells.join('')}</div><button class="btn" data-a="cancel">Cancel</button>`); }
+
   function graveyard(p) {
+    const back = p === ME && !busy && g.pend && g.pend.p === ME ? E.options(g, ME).filter(o => o.a === 'gy') : [];
     const ids = g.pl[p].gy.slice().reverse(), ex = g.pl[p].ex;
-    sheet(`<h3>${p === ME ? 'Your' : "Computer's"} graveyard</h3>${ids.length ? `<div class="picks">${ids.map(id => `<button class="pk" data-a="read" data-i="${id}">${pic(E.def(g, id))}<b>${E.def(g, id).name}</b></button>`).join('')}</div>` : '<p class="now">Empty.</p>'}${ex.length ? `<p class="now">Removed from the game: ${ex.map(id => E.def(g, id).name).join(', ')}.</p>` : ''}<button class="btn" data-a="close">Close</button>`);
+    sheet(`<h3>${p === ME ? 'Your' : "Computer's"} graveyard</h3>${ids.length ? `<div class="picks">${ids.map(id => `${cardBtn(E.def(g, id), 'read', id)}`).join('')}</div>` : '<p class="now">Empty.</p>'}${ex.length ? `<p class="now">Removed from the game: ${ex.map(id => E.def(g, id).name).join(', ')}.</p>` : ''}${back.map(o => `<button class="btn go" data-a="takeback" data-i="${o.id}">Take back ${E.def(g, o.id).name} · ${[...E.def(g, o.id).back].map(c => pip(c)).join('')}</button>`).join('')}<button class="btn" data-a="close">Close</button>`);
   }
   function finish() {
     if (!g.counted) { g.counted = true; if (g.over === ME) rec.won++; else rec.lost++; write('rec', rec); }
@@ -232,17 +281,37 @@
     <h4>Creatures</h4><p>The numbers are strength / toughness. A creature can't attack the turn it arrives. Attacking taps it, so it can't block on the computer's turn. Damage goes away at the end of the turn.</p>
     <h4>Combat</h4><p>The attacker picks attackers, the defender picks blockers. Unblocked creatures hit the player. Blocked ones fight. Only fliers block fliers. First strike hits first. A tapped blocker deals no damage.</p>
     <h4>Responding</h4><p>Instants can be played at any time, even on top of another spell. The last one played happens first. The game stops and asks whenever you hold something you could use.</p>
+    <h4>Legends and Worlds</h4><p>Only one of each Legendary card can be in play, whoever owns it: the second one to arrive is lost. A new World replaces the old one.</p>
+    <h4>Pay or lose it</h4><p>Some cards cost something every turn. The game asks at the start of your turn, before you draw, so it matters which lands are untapped.</p>
     <h4>Gold outline</h4><p>You can play it now. Tap any card to read it.</p></div><button class="btn go" data-a="close">Got it</button>`;
   let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 1900); }
 
   /* ---------- aiming ---------- */
-  function begin(mv, o, name) {
+  function begin(mv, o, name) { // sacrifice, then the card you give up, then targets
+    if (o.sacs && mv.sac === undefined) return pickOne(`${name}: what do you sacrifice?`, o.sacs.map(i => cardBtn(E.perm(g, i).d, 'one', i, E.perm(g, i).tapped ? '<small>tapped</small>' : '')), i => begin(Object.assign(mv, { sac: i }), o, name));
+    if (o.pitches && mv.pitch === undefined) return pickOne(`${name}: which card do you remove from the game?`, o.pitches.map(i => cardBtn(E.def(g, i), 'one', i)), i => begin(Object.assign(mv, { pitch: i }), o, name));
     if (!o.targets) return send(mv);
-    close();
-    if (o.targets.every(t => t.k === 'gy')) { ui.aim = { mv, targets: o.targets, name }; sheet(`<h3>${name}: bring back which creature?</h3><div class="picks">${o.targets.map(t => `<button class="pk" data-a="gytgt" data-i="${t.id}">${pic(E.def(g, t.id))}<b>${E.def(g, t.id).name}</b></button>`).join('')}</div><button class="btn" data-a="cancel">Cancel</button>`); return; }
-    ui.aim = { mv, targets: o.targets, name }; draw();
+    startAim(mv, o, name);
   }
-  function aim(t) { if (!lit(t)) return toast("Can't target that"); const mv = Object.assign({}, ui.aim.mv, { tgt: t }); send(mv); }
+  function startAim(mv, o, name, forced) {
+    close();
+    ui.aim = { mv, targets: o.targets, name, forced, multi: o.multi, got: o.multi ? [] : null };
+    const listed = o.targets.filter(t => t.k === 'gy' || t.k === 'st');
+    if (listed.length && (listed.length > 1 || listed[0].k === 'gy')) { // things you can't tap on the table
+      const other = o.targets.length > listed.length;
+      sheet(`<h3>${forced ? name : name + ': pick one.'}</h3><div class="picks">${listed.map(t => cardBtn(t.k === 'gy' ? E.def(g, t.id) : g.stack.find(x => x.i === t.i).d, 'listed', t.k + ':' + (t.k === 'gy' ? t.id : t.i))).join('')}</div>${other ? '<button class="btn" data-a="close">Something on the table</button>' : ''}${forced ? '' : '<button class="btn" data-a="cancel">Cancel</button>'}`);
+    }
+    draw();
+  }
+  function aim(t) {
+    if (!lit(t)) return toast("Can't target that");
+    const a = ui.aim;
+    if (!a.got) return send(Object.assign({}, a.mv, { tgt: t }));
+    const k = a.got.findIndex(x => E.same(x, t));
+    if (k >= 0) a.got.splice(k, 1); else if (a.got.length < a.multi[1]) a.got.push(t); else return toast('No more targets');
+    if (a.multi[1] === 1 && a.got.length) return DO.aimed();
+    draw();
+  }
   function leavePhase(f) { // one warning before unspent mana burns
     const n = Object.values(g.pl[ME].pool).reduce((a, b) => a + b, 0);
     if (n && !ui.burnOk && !g.stack.length) { ui.burnOk = true; return toast(`${n} unused mana will burn you. Tap again to go on.`); }
@@ -257,21 +326,26 @@
     concede2: () => { run++; busy = false; g.over = FOE; g.gaveUp = true; save(); draw(); finish(); },
     log: () => { let t = 0; sheet(`<h3>What happened</h3><div class="logl">${g.log.slice(-90).map(l => (l.turn !== t ? ((t = l.turn), `<b>Turn ${t}</b>`) : '') + `<div>${line(l)}</div>`).join('')}</div><button class="btn go" data-a="close">Close</button>`); veil.firstChild.scrollTop = 1e6; },
     grave: v => graveyard(+v.p), read: v => sheet(face(E.def(g, +v.i)) + '<button class="btn" data-a="close">Close</button>'),
-    result: finish, choose: chooser,
+    result: finish, choose: () => ask(),
     hand: v => { if (ui.aim) return toast('Pick a target, or cancel'); sx = 99; handCard(+v.i); },
-    x: v => { const o = E.options(g, ME).find(o => o.id === +v.i); sx = Math.max(1, Math.min(o ? o.maxX : 1, sx + +v.v)); handCard(+v.i); },
-    playcard: v => { const id = +v.i, d = E.def(g, id), o = E.options(g, ME).find(o => o.id === id); if (!o) return close(); const mv = { a: o.a, id }; if (o.maxX) mv.x = sx; begin(mv, o, d.name); },
-    use: v => { const o = E.options(g, ME).find(o => o.a === 'use' && o.i === +v.i && o.n === +v.n); if (o) begin({ a: 'use', i: o.i, n: o.n }, o, E.perm(g, o.i).d.name); },
+    peek: v => { sheet(face(E.def(g, +v.i)) + '<button class="btn go" data-a="choose">Back</button>'); },
+    paid: v => send({ a: 'pay', yes: !!v.v }), one: v => one(+v.i), aimed: () => send(Object.assign({}, ui.aim.mv, { tgts: ui.aim.got })),
+    listed: v => { const [k, n] = v.i.split(':'); aim(k === 'gy' ? { k, id: +n } : { k, i: +n }); },
+    takeback: v => send({ a: 'gy', id: +v.i }), bleed: () => send({ a: 'bleed', x: sx }),
+    names: () => { const n = read('names'); sheet(`<h3>Card names</h3><p class="now">Play with your own names for the cards. Load a text file with one card per line, like <b>Skyfire = My Name</b>. It stays on this device.</p><p class="now">${n ? `${Object.keys(n).length} names loaded.` : 'Using the built-in names.'}</p><label class="btn go file">Load a names file<input type="file" accept=".txt,text/plain" id="namefile"></label>${n ? '<button class="btn" data-a="nonames">Back to the built-in names</button>' : ''}<button class="btn" data-a="close">Close</button>`); },
+    nonames: () => { write('names', null); useNames(null); home(); toast('Built-in names are back'); },
+    x: v => { sx += +v.v; if (redo) redo(); },
+    playcard: v => { const id = +v.i, o = E.options(g, ME).filter(o => o.id === id)[+v.k]; if (!o) return close(); const mv = { a: o.a, id }; if (o.maxX !== undefined) mv.x = sx; begin(mv, o, E.def(g, id).name); },
+    use: v => { const o = E.options(g, ME).find(o => o.a === 'use' && o.i === +v.i && o.n === +v.n); if (o) begin(Object.assign({ a: 'use', i: o.i, n: o.n }, o.maxX !== undefined ? { x: sx } : null), o, E.perm(g, o.i).d.name); },
     mana: v => send({ a: 'mana', i: +v.i, c: v.c }),
-    player: v => { if (ui.aim) aim({ k: 'pl', p: +v.p }); },
+    player: v => { if (ui.aim) return aim({ k: 'pl', p: +v.p }); const o = +v.p === ME && !busy && E.options(g, ME).find(o => o.a === 'bleed'); if (!o) return; setX(o); redo = () => DO.player(v); sheet(`<h3>Turn life into colorless mana</h3>${xrow(o)}<p class="now">You have ${g.pl[ME].life} life. Unspent mana burns you.</p><button class="btn go" data-a="bleed">Pay ${sx} life</button><button class="btn" data-a="close">Close</button>`); },
     stack: () => { const t = g.stack[g.stack.length - 1]; if (!t) return; if (ui.aim) return aim({ k: 'st', i: t.i }); sheet(face(t.d) + '<button class="btn" data-a="close">Close</button>'); },
-    gytgt: v => { const mv = Object.assign({}, ui.aim.mv, { tgt: { k: 'gy', id: +v.i } }); send(mv); },
-    cancel: () => { ui.aim = null; close(); draw(); },
+    cancel: () => { if (ui.aim && ui.aim.forced) return; ui.aim = null; close(); draw(); },
     perm: v => {
       const i = +v.i, m = E.perm(g, i), q = g.pend;
       if (!m) return;
       if (ui.aim) return aim({ k: 'bf', i });
-      if (!busy && q && q.p === ME && q.type === 'attack' && m.ctl === ME && E.canAttack(g, m)) { if (m.d.must) return toast('Iron Ram must attack'); ui.atk = ui.atk.includes(i) ? ui.atk.filter(x => x !== i) : ui.atk.concat(i); return draw(); }
+      if (!busy && q && q.p === ME && q.type === 'attack' && m.ctl === ME && E.canAttack(g, m)) { if (m.d.must) return toast(m.d.name + ' must attack'); ui.atk = ui.atk.includes(i) ? ui.atk.filter(x => x !== i) : ui.atk.concat(i); return draw(); }
       if (!busy && q && q.p === ME && q.type === 'block') {
         if (m.ctl === ME && E.isCr(m)) {
           if (ui.blk[i] !== undefined) { delete ui.blk[i]; ui.sel = null; return draw(); }
@@ -288,10 +362,16 @@
     all: () => { ui.atk = E.attackers(g).map(m => m.i); draw(); },
     attack: () => send({ a: 'attack', ids: ui.atk }), block: () => send({ a: 'block', map: ui.blk }), clear: () => { ui.blk = {}; ui.sel = null; draw(); },
     pass: () => leavePhase(() => send({ a: 'pass' })), end: () => leavePhase(() => { ui.done = g.turn; loop(); }), through: () => { ui.through = g.turn; send({ a: 'pass' }); },
-    pick: v => { const o = +v.i, n = g.pend.type === 'order' ? g.pend.opts.length : g.pend.n; if (picks.includes(o)) picks = picks.filter(x => x !== o); else { if (picks.length === n) { if (n === 1) picks = []; else return; } picks.push(o); } const y = veil.firstChild.scrollTop; chooser(); veil.firstChild.style.animation = 'none'; veil.firstChild.scrollTop = y; },
+    pick: v => { const o = g.pend.opts.find(x => String(x) === v.i), n = g.pend.type === 'order' ? g.pend.opts.length : g.pend.n; if (picks.includes(o)) picks = picks.filter(x => x !== o); else { if (picks.length === n) { if (n === 1) picks = []; else return; } picks.push(o); } const y = veil.firstChild.scrollTop; chooser(); veil.firstChild.style.animation = 'none'; veil.firstChild.scrollTop = y; },
     picked: () => { const ids = picks; picks = []; send({ a: g.pend.type === 'order' ? 'order' : 'choose', ids }); },
   };
-  document.addEventListener('click', e => { if (e.target === veil) { if (ui.aim) DO.cancel(); else close(); return; } const b = e.target.closest('[data-a]'); if (b && !b.disabled && DO[b.dataset.a]) DO[b.dataset.a](b.dataset); });
+  document.addEventListener('click', e => { if (e.target === veil) { if (ui.aim && !ui.aim.forced) DO.cancel(); else close(); return; } const b = e.target.closest('[data-a]'); if (b && !b.disabled && DO[b.dataset.a]) DO[b.dataset.a](b.dataset); });
+  document.addEventListener('change', async e => {
+    if (e.target.id !== 'namefile' || !e.target.files[0]) return;
+    const map = parseNames((await e.target.files[0].text()).slice(0, 60000)), n = useNames(map);
+    if (!n) { useNames(read('names')); return toast('No card names found in that file'); }
+    write('names', map); home(); toast(`${n} names loaded`);
+  });
   home();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js');
   self.DuelApp = { get state() { return g; }, set state(x) { run++; busy = false; g = x; ui = fresh(); loop(); }, get busy() { return busy; } };

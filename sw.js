@@ -2,7 +2,7 @@
 // Opening any game online once stores all of them. Online, pages load fresh from the network
 // (so a move link never meets old code); with no signal, or a network that stalls, the saved copy is used.
 // Bump VERSION when FILES changes.
-const VERSION = 'mosaic-v17';
+const VERSION = 'mosaic-v18';
 const FILES = [
   './', 'index.html', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png', 'sfx.js', 'theme.js', 'theme.css',
   'mosaic/', 'mosaic/index.html', 'mosaic/engine.js', 'mosaic/bot.js', 'mosaic/manifest.json', 'mosaic/icon.svg', 'mosaic/icon-180.png', 'mosaic/icon-512.png',
@@ -31,6 +31,27 @@ const FILES = [
   'duel/art/puppet.jpg', 'duel/art/quarry.jpg', 'duel/art/quench.jpg', 'duel/art/quiettower.jpg', 'duel/art/redcharm.jpg', 'duel/art/saltmeadow.jpg', 'duel/art/sandtyrant.jpg',
   'duel/art/scales.jpg', 'duel/art/scorchedmap.jpg', 'duel/art/shoal.jpg', 'duel/art/siphon.jpg', 'duel/art/skyfire.jpg', 'duel/art/sparkrunner.jpg', 'duel/art/spinfate.jpg',
   'duel/art/stolenhour.jpg', 'duel/art/stormkite.jpg', 'duel/art/sunloop.jpg', 'duel/art/swallowed.jpg', 'duel/art/thumbscrew.jpg', 'duel/art/unmake.jpg', 'duel/art/unspeak.jpg',
+  'duel/art/aircastle.jpg', 'duel/art/ambush.jpg', 'duel/art/ashenorb.jpg', 'duel/art/baddreams.jpg', 'duel/art/banish.jpg', 'duel/art/barbedquiver.jpg', 'duel/art/beastcall.jpg',
+  'duel/art/blackhand.jpg', 'duel/art/blackmoon.jpg', 'duel/art/blackreservoir.jpg', 'duel/art/blackspring.jpg', 'duel/art/blacksword.jpg', 'duel/art/bonemeadow.jpg', 'duel/art/bonevalley.jpg',
+  'duel/art/borderfort.jpg', 'duel/art/borrowed.jpg', 'duel/art/borrowedvoice.jpg', 'duel/art/brasscity.jpg', 'duel/art/breakneck.jpg', 'duel/art/brightanswer.jpg', 'duel/art/brightfinch.jpg',
+  'duel/art/burntgrove.jpg', 'duel/art/candlerack.jpg', 'duel/art/captivequeen.jpg', 'duel/art/claywalker.jpg', 'duel/art/coldanswer.jpg', 'duel/art/courtdragon.jpg', 'duel/art/crackeddiamond.jpg',
+  'duel/art/debtengine.jpg', 'duel/art/deepreading.jpg', 'duel/art/djinnbinder.jpg', 'duel/art/drainwell.jpg', 'duel/art/dreadengine.jpg', 'duel/art/dreamkeeper.jpg', 'duel/art/driftingisle.jpg',
+  'duel/art/drinkdeep.jpg', 'duel/art/drownedfen.jpg', 'duel/art/endlesswell.jpg', 'duel/art/everybodyin.jpg', 'duel/art/fangdragon.jpg', 'duel/art/fenstallion.jpg', 'duel/art/fireward.jpg',
+  'duel/art/firstbaron.jpg', 'duel/art/foolshood.jpg', 'duel/art/forestguide.jpg', 'duel/art/forestheart.jpg', 'duel/art/forgehammer.jpg', 'duel/art/forgetmill.jpg', 'duel/art/foundry.jpg',
+  'duel/art/giantspire.jpg', 'duel/art/glacierbreak.jpg', 'duel/art/goblinchief.jpg', 'duel/art/goldenavatar.jpg', 'duel/art/grassyvale.jpg', 'duel/art/gravefeeder.jpg', 'duel/art/greatcrusade.jpg',
+  'duel/art/greatwind.jpg', 'duel/art/greatworm.jpg', 'duel/art/greencharm.jpg', 'duel/art/greendjinn.jpg', 'duel/art/greenlagoon.jpg', 'duel/art/groundshaker.jpg', 'duel/art/grove.jpg',
+  'duel/art/groveape.jpg', 'duel/art/hedgemaze.jpg', 'duel/art/heldbreath.jpg', 'duel/art/highcourt.jpg', 'duel/art/hotanswer.jpg', 'duel/art/hourwalker.jpg', 'duel/art/hungrydark.jpg',
+  'duel/art/icerift.jpg', 'duel/art/ironrefusal.jpg', 'duel/art/kindhippo.jpg', 'duel/art/kindrefusal.jpg', 'duel/art/landtithe.jpg', 'duel/art/leapingfire.jpg', 'duel/art/lifethread.jpg',
+  'duel/art/longditch.jpg', 'duel/art/longsand.jpg', 'duel/art/lookagain.jpg', 'duel/art/lookingglass.jpg', 'duel/art/manaflood.jpg', 'duel/art/manyfaced.jpg', 'duel/art/market.jpg',
+  'duel/art/masterbelow.jpg', 'duel/art/meltingtrail.jpg', 'duel/art/metalhome.jpg', 'duel/art/miserchains.jpg', 'duel/art/muffling.jpg', 'duel/art/nightreturn.jpg', 'duel/art/oldking.jpg',
+  'duel/art/oldman.jpg', 'duel/art/oldwillow.jpg', 'duel/art/onemorenight.jpg', 'duel/art/openroad.jpg', 'duel/art/openvein.jpg', 'duel/art/plainsdragon.jpg', 'duel/art/poisonbeetle.jpg',
+  'duel/art/quietabbot.jpg', 'duel/art/quietstudy.jpg', 'duel/art/rashbargain.jpg', 'duel/art/recast.jpg', 'duel/art/redmesa.jpg', 'duel/art/redmoon.jpg', 'duel/art/redrage.jpg',
+  'duel/art/relicdigger.jpg', 'duel/art/rockrain.jpg', 'duel/art/rotwood.jpg', 'duel/art/runedragon.jpg', 'duel/art/ruststorm.jpg', 'duel/art/sackcity.jpg', 'duel/art/scald.jpg',
+  'duel/art/secondspring.jpg', 'duel/art/shrinkqueen.jpg', 'duel/art/sickness.jpg', 'duel/art/silentchapel.jpg', 'duel/art/sleepinggiant.jpg', 'duel/art/slowriver.jpg', 'duel/art/smallhippo.jpg',
+  'duel/art/smokemask.jpg', 'duel/art/smokingisle.jpg', 'duel/art/soldier.jpg', 'duel/art/splitflame.jpg', 'duel/art/spreadrot.jpg', 'duel/art/springtide.jpg', 'duel/art/stonegazer.jpg',
+  'duel/art/stonerooster.jpg', 'duel/art/stormjar.jpg', 'duel/art/streetpreacher.jpg', 'duel/art/suddengrowth.jpg', 'duel/art/swampregent.jpg', 'duel/art/thankoffering.jpg', 'duel/art/throwgoblin.jpg',
+  'duel/art/tripod.jpg', 'duel/art/tumblingmoon.jpg', 'duel/art/turnedsky.jpg', 'duel/art/twinbrothers.jpg', 'duel/art/twourns.jpg', 'duel/art/umberronin.jpg', 'duel/art/whisperingshelves.jpg',
+  'duel/art/whitehand.jpg', 'duel/art/wildburst.jpg', 'duel/art/winterstone.jpg', 'duel/art/woodelf.jpg',
 ];
 const WAIT = 4000;
 

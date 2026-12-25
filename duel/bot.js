@@ -5,7 +5,24 @@
   'use strict';
   const E = typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Duel;
   const NOISE = { easy: 9, medium: 1.5, hard: 0 };
-  const VAL = { palecharm: 8, bluecharm: 8, blackcharm: 8, redcharm: 8, sunloop: 10, orchid: 6, frostengine: 9, doomdial: 7, quiettower: 6.5, thumbscrew: 8, irongrip: 7.5, ledger: 9, pact: 16, banner: 6 };
+  const VAL = { palecharm: 8, bluecharm: 8, blackcharm: 8, redcharm: 8, sunloop: 10, orchid: 6, frostengine: 9, doomdial: 7, quiettower: 6.5, thumbscrew: 8, irongrip: 7.5, ledger: 9, pact: 16, banner: 6,
+    greencharm: 8, debtengine: 8, candlerack: 3, foolshood: 3, ashenorb: 3, endlesswell: 1, tumblingmoon: 8, smokemask: 4, crackeddiamond: 3, forgetmill: 4,
+    borrowed: 0, landtithe: 6, fireward: 3, greatcrusade: 7, baddreams: 10, sickness: 8, miserchains: 6, blackmoon: 6, whisperingshelves: 9, breakneck: 1.5, openroad: 1.5, manaflood: 2, stormjar: 9, aircastle: 1 };
+  const LANDV = { archive: 6, forge: 6, borderfort: 9, hedgemaze: 8, foundry: 5, market: 2.5, icerift: 1, longsand: 5, highcourt: 5, blackreservoir: 5, brasscity: 4.5 };
+  // Permanents worth more or less depending on the table, from their owner's side.
+  const troops = (s, p, f = () => true) => E.mine(s, p).filter(m => E.isCr(m) && f(m));
+  const might = (s, p, f) => troops(s, p, f).reduce((a, m) => a + Math.max(0, E.pow(s, m)), 0);
+  const DEPENDS = {
+    longditch: (s, p, f) => 2 + 1.6 * (might(s, f, m => !E.has(s, m, 'fly')) - might(s, p, m => !E.has(s, m, 'fly'))),
+    heldbreath: (s, p, f) => 1.5 * (might(s, p) - might(s, f)) + 2 * (E.sources(s, p).length - E.sources(s, f).length),
+    winterstone: (s, p, f) => 2 + might(s, p) - might(s, f),
+    muffling: (s, p, f) => 1 + might(s, p) - might(s, f) + s.pl[f].hand.length - s.pl[p].hand.length,
+    hungrydark: (s, p, f) => 4 + 5 * (troops(s, f, m => !E.isArt(m)).length - troops(s, p, m => !E.isArt(m)).length),
+    redmoon: (s, p, f) => { const n = q => E.mine(s, q).filter(m => E.isLand(m) && !m.d.basic).length; return 1 + 3 * (n(f) - n(p)); },
+    lookingglass: (s, p, f) => 4 + Math.max(0, s.pl[f].life - s.pl[p].life),
+    barbedquiver: (s, p, f, m) => 1 + 4 * m.n,
+    lifethread: (s, p, f, m) => { const h = E.perm(s, m.on); return h ? Math.max(0, E.pow(s, h)) * (h.ctl === p ? 1.2 : 0.9) : 0; },
+  };
 
   function imagine(s, p, rand) {
     const w = E.clone(s, true), O = w.pl[1 - p], n = O.hand.length;
@@ -19,11 +36,14 @@
   /* ---------- how good is this table for p? ---------- */
   function worth(s, m) {
     let v = 0;
-    if (m.d.t === 'land') v = m.d.id === 'archive' || m.d.id === 'forge' ? 6 : 4;
+    if (m.d.t === 'land') v = LANDV[m.d.id] || 4;
+    else if (DEPENDS[m.d.id]) v = DEPENDS[m.d.id](s, m.ctl, 1 - m.ctl, m);
     else if (E.isCr(m)) {
-      const a = Math.max(0, E.pow(s, m)), t = E.tou(s, m);
+      // Until-end-of-turn changes don't count: what they win or lose in the fight already does.
+      const b = m.ep || m.et || m.p0 || m.set ? Object.assign({}, m, { ep: 0, et: 0, p0: false, set: null }) : m, a = Math.max(0, E.pow(s, b)), t = E.tou(s, b);
       if (m.d.fades) return s.step === 'main1' && s.active === m.ctl && !m.tapped ? 9.5 : 0;
-      v = 3 + 2.2 * a + t + (E.has(m, 'fly') ? 0.8 * a : 0) + (E.has(m, 'first') ? 1.5 : 0) + (m.d.ab ? 4 : 0) + (m.d.hits ? 3 : 0) - (m.d.upkeep ? 3 : 0);
+      v = 3 + 2.2 * a + t + (m.d.kw.includes('fly') ? 0.8 * a : 0) + (m.d.kw.includes('first') ? 1.5 : 0) + (m.d.ab ? 4 : 0) + (m.d.hits ? 3 : 0) + (m.d.mana ? 4 : 0) - (m.d.upkeep && !m.d.n ? 3 : 0) - (m.tapped && m.d.stay && !s.holds.some(h => h.src === m.i) ? 6 : 0) - (m.brief ? 100 : 0);
+      if (m.brief || (m.rage && m.fought)) return 0;
     } else if (m.d.t !== 'aura') v = VAL[m.d.id] || 3;
     return v;
   }
@@ -31,6 +51,7 @@
     const P = s.pl[p], cards = P.hand.length + P.aside.length;
     let pool = 0; for (const c in P.pool) pool += P.pool[c];
     let v = 8 * Math.sqrt(Math.max(0, P.life - pool)), lands = 0;
+    for (const l of s.later) if (l.op === 'draw' && l.p === p) v += 5 * l.k; else if (l.op === 'night') v += 0.5 * s.pl[p].gy.reduce((a, id) => a + (E.def(s, id).t === 'creature' ? 6 : 0), 0);
     for (const m of s.bf) if (m.ctl === p) { v += worth(s, m); if (m.d.t === 'land' && ++lands > 6) v -= 2.5; }
     return v + 5 * Math.min(7, cards) + 0.3 * Math.max(0, cards - 7) + Math.min(4, P.siphon) + 14 * s.extra.filter(x => x === p).length;
   }
@@ -46,18 +67,53 @@
     const c = E.cmc(d), late = Math.max(0, c - lands - 1);
     return (d.t === 'creature' ? 4 + (d.p || 4) + ((d.kw.includes('fly') && 2) || 0) : VAL[d.id] ? VAL[d.id] * 0.7 : { eldermemory: 12, stolenhour: 10, scales: 6, disarm: 8, unspeak: 7, siphon: 7, skyfire: 8, puppet: 9, choir: 8, dread: 7, emptymind: 7, dayofruin: 6 }[d.id] || 5) - 1.5 * late;
   }
+  const WORTHC = { greatworm: 11, wildburst: 9, leapingfire: 8, scald: 8, forgehammer: 9, drinkdeep: 8, spreadrot: 8, twourns: 7, ironrefusal: 8, turnedsky: 7, everybodyin: 5, banish: 7, sackcity: 7, rockrain: 5, glacierbreak: 5, suddengrowth: 5, onemorenight: 5, secondspring: 6, kindrefusal: 5, openvein: 1, springtide: 0.5, candlerack: 1, ashenorb: 2, icerift: 1 };
+  const card2 = (s, p, id) => { const d = E.def(s, id); return WORTHC[d.id] !== undefined ? WORTHC[d.id] - Math.max(0, E.cmc(d) - E.mine(s, p).filter(E.isLand).length - 1) : cardWorth(s, p, id); };
   function choose(s, q) {
-    const by = f => q.opts.slice().sort((a, b) => f(a) - f(b));
-    if (q.op === 'copy') return by(i => -worth(s, E.perm(s, i))).slice(0, q.n);
-    if (q.op === 'sacrifice') return by(i => worth(s, E.perm(s, i)) - (E.perm(s, i).tapped ? 0.1 : 0)).slice(0, q.n);
-    if (q.op === 'tutor') return by(id => -cardWorth(s, q.p, id)).slice(0, q.n);
-    return by(id => cardWorth(s, q.p, id)).slice(0, q.n); // discard, put back
+    const by = f => { const v = new Map(q.opts.map(o => [o, f(o)])); return q.opts.slice().sort((a, b) => v.get(a) - v.get(b)); }, P = q.p;
+    const w = i => worth(s, E.perm(s, i)), hi = id => -card2(s, P, id), lo = id => card2(s, P, id), cost = id => E.cmc(E.def(s, id));
+    switch (q.op) {
+      case 'copy': { const b = by(i => -w(i))[0], me = E.perm(s, q.arg); return q.min === 0 && me && w(b) <= worth(s, me) + 1 ? [] : [b]; }
+      case 'sacrifice': return by(i => w(i) - (E.perm(s, i).tapped ? 0.1 : 0)).slice(0, q.n);
+      case 'toll': case 'pit': case 'swallow': case 'preach': case 'greenwalk': return by(w).slice(0, 1);
+      case 'untap': return by(i => -w(i)).slice(0, q.n);
+      case 'feed12': { const out = []; let sum = 0, lost = 0; for (const i of by(i => w(i) / (1 + Math.max(0, E.pow(s, E.perm(s, i)))))) { if (sum >= 12) break; sum += Math.max(0, E.pow(s, E.perm(s, i))); lost += w(i); out.push(i); } return sum >= 12 && lost < 36 ? out : []; }
+      case 'tutor': case 'totop': case 'fetch': case 'regrow': case 'reorder': return by(hi).slice(0, q.n);
+      case 'exlib': return by(id => -card2(s, 1 - P, id)).slice(0, q.n);
+      case 'color': return by(c => -s.bf.filter(m => m.ctl !== P && E.colOf(m).includes(c)).length).slice(0, 1);
+      case 'recast': { const c = by(id => -cost(id)).find(id => cost(id) <= q.arg || E.payment(s, P, 'X', cost(id) - q.arg)); return c === undefined ? [] : [c]; }
+      case 'flash': { const c = by(id => -cost(id)).find(id => E.payment(s, P, E.def(s, id).cost.replace(/\d+/, n => Math.max(0, n - 2)))); return c === undefined ? [] : [c]; }
+      case 'mask': case 'evin': return by(id => -cost(id)).slice(0, 1);
+      case 'name': { const n = id => s.pl[P].lib.filter(x => s.cards[x].d === s.cards[id].d).length; return by(id => -card2(s, P, id) * (n(id) > 1 ? 1 : 0.2)).slice(0, 1); }
+      case 'voice': return q.opts.filter(id => E.def(s, id).bad && ['any', 'creature', 'land', 'artifact', 'player', 'artland'].includes(E.def(s, id).tgt)).slice(0, 1);
+    }
+    return by(lo).slice(0, q.n); // discard, put back, trade in
+  }
+  function agree(s, q) { // pay or not?
+    const P = s.pl[q.p], m = q.arg !== undefined && typeof q.arg === 'number' ? E.perm(s, q.arg) : null, lands = E.mine(s, q.p).filter(E.isLand).length;
+    switch (q.op) {
+      case 'orlose': return q.life ? P.life - q.life > 4 && danger(s, q.p) > 8 : true;
+      case 'ordestroy': return !!m && worth(s, m) > 4;
+      case 'vault': return lands >= 5;
+      case 'shelves': return P.lib.length > 8;
+      case 'orback': return P.life > 11;
+      case 'deep': return false;
+      case 'maydraw': return P.lib.length > 3;
+    }
+    return true;
+  }
+  function aimAt(s, q) { // where a copied or forced spell goes
+    const d = E.C[q.op === 'leap' ? 'leapingfire' : q.op === 'voice' ? s.cards[q.arg].d : q.arg.d], foe = 1 - q.p, side = d.bad ? foe : q.p;
+    const v = t => (t.k === 'pl' ? (t.p === side ? 7 : -7) : t.k === 'bf' ? (E.perm(s, t.i).ctl === side ? 1 : -1) * worth(s, E.perm(s, t.i)) : t.k === 'st' ? (s.stack.find(x => x.i === t.i).ctl === foe ? 6 : -6) : cardWorth(s, q.p, t.id));
+    return q.targets.slice().sort((a, b) => v(b) - v(a))[0];
   }
 
   /* ---------- playing a copy forward ---------- */
   const auto = (w, q) => {
     if (q.type === 'choose') return { a: 'choose', ids: choose(w, q) };
     if (q.type === 'order') return { a: 'order', ids: q.opts.slice().sort((a, b) => E.tou(w, E.perm(w, a)) - E.tou(w, E.perm(w, b))) };
+    if (q.type === 'pay') return { a: 'pay', yes: agree(w, q) };
+    if (q.type === 'aim') return { a: 'aim', tgt: aimAt(w, q) };
     if (q.type === 'attack') return { a: 'attack', ids: E.attackers(w).filter(m => m.d.must).map(m => m.i) };
     if (q.type === 'block') return { a: 'block', map: blocks(w, q.p, 1) };
     return { a: 'pass' };
@@ -121,37 +177,64 @@
 
   /* ---------- spells and abilities ---------- */
   function land(s, p, opts) {
-    const want = { W: 0, U: 0, B: 0, R: 0 }, have = { W: 0, U: 0, B: 0, R: 0 };
+    const want = { W: 0, U: 0, B: 0, R: 0, G: 0 }, have = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+    const crs = q => E.mine(s, q).filter(E.isCr).length, spare = t => E.mine(s, p).some(m => E.landTypes(s, m).includes(t));
+    const HOLD = { icerift: () => danger(s, p) < 40, borderfort: () => !spare('W'), blackreservoir: () => !spare('B'), silentchapel: () => crs(p) >= crs(1 - p) };
+    opts = opts.filter(o => { const h = HOLD[E.def(s, o.id).id]; return !h || !h(); });
     for (const id of s.pl[p].hand) for (const c of E.def(s, id).cost) if (c in want) want[c]++;
     for (const m of E.mine(s, p)) for (const c of m.d.mana || '') if (c in have) have[c]++;
-    const v = id => [...E.def(s, id).mana].reduce((a, c) => a + (c in want ? want[c] / (1 + have[c]) : -0.5), 0);
+    const v = id => (E.def(s, id).mana ? 0 : -1) + [...E.def(s, id).mana || ''].reduce((a, c) => a + (c in want ? want[c] / (1 + have[c]) : -0.5), 0);
     return opts.sort((a, b) => v(b.id) - v(a.id))[0];
   }
   function expand(s, o) { // one option → concrete moves
-    const xs = o.maxX ? Array.from({ length: Math.min(o.maxX, 10) }, (_, k) => o.maxX - k) : [undefined];
-    const out = [];
-    for (const x of xs) for (const tgt of o.targets || [undefined]) { const mv = { a: o.a, id: o.id, i: o.i, n: o.n }; if (x) mv.x = x; if (tgt) mv.tgt = tgt; out.push(mv); }
+    const p = s.pend.p, mk = more => Object.assign({ a: o.a }, o.id !== undefined ? { id: o.id } : null, o.i !== undefined ? { i: o.i, n: o.n } : null, more);
+    const xs = o.maxX !== undefined ? Array.from({ length: Math.min(o.maxX - o.minX + 1, 10) }, (_, k) => o.maxX - k) : [undefined], base = {}, out = [];
+    if (o.pitches) base.pitch = o.pitches.slice().sort((a, b) => card2(s, p, a) - card2(s, p, b))[0];
+    const d = o.id !== undefined ? E.def(s, o.id) : E.perm(s, o.i).d;
+    const sacs = o.sacs ? o.sacs.slice().sort((a, b) => worth(s, E.perm(s, a)) - worth(s, E.perm(s, b))).slice(0, d.id === 'recast' ? 3 : 1) : [undefined];
+    let aims = [null];
+    if (o.multi) {
+      const foes = o.targets.filter(t => t.k === 'pl' ? t.p !== p : E.perm(s, t.i).ctl !== p), cr = foes.filter(t => t.k === 'bf').sort((a, b) => E.tou(s, E.perm(s, a.i)) - E.tou(s, E.perm(s, b.i))).slice(0, 5), face = foes.filter(t => t.k === 'pl');
+      aims = foes.map(t => [t]);
+      for (let k = 2; k <= cr.length; k++) aims.push(cr.slice(0, k), cr.slice(-k));
+      if (face.length) for (let k = 1; k <= Math.min(3, cr.length); k++) aims.push(cr.slice(0, k).concat(face));
+      aims = aims.filter(a => a.length >= o.multi[0] && a.length <= Math.max(o.multi[1], d.id === 'wildburst' ? 9 : 0)).map(tgts => ({ tgts }));
+    } else if (o.targets) aims = o.targets.map(tgt => ({ tgt }));
+    for (const x of xs) for (const sac of sacs) for (const t of aims) {
+      if (t && t.tgts && x !== undefined && d.per !== undefined && t.tgts.length > 1 && !E.payment(s, p, d.cost, x, { more: t.tgts.length - d.per })) continue;
+      out.push(mk(Object.assign({}, base, t, x !== undefined ? { x } : null, sac !== undefined ? { sac } : null)));
+    }
     return out;
   }
   function tryMove(s, p, mv) { const w = E.clone(s, true); E.act(w, p, mv); return ahead(w, inFight(s)); }
+  const NEVER = { forge: 1, candlerack: 1, blackreservoir: 1 }, LATER = { quietstudy: 7, brightanswer: 7, beastcall: 7, deepreading: 8, lookagain: 2, nightreturn: 2 };
   function bestSpell(s, p, fuzz, deep) {
     const seen = [];
     let best = null, top = -Infinity;
     const opts = E.options(s, p), mainTurn = s.active === p && (s.step === 'main1' || s.step === 'main2') && !s.stack.length;
     const note = (v, mv) => { v += fuzz(); seen.push({ v, mv }); if (v > top) { top = v; best = mv; } };
     for (const o of opts) {
-      if (o.a === 'land') continue;
+      if (o.a === 'land' || o.a === 'guide') continue;
+      if (o.a === 'bleed') { // life into mana, only for a killing blow
+        if (!deep) continue;
+        const x = o.maxX, w = E.clone(s, true); E.act(w, p, { a: 'bleed', x });
+        if (bestSpell(w, p, () => 0, false).v > 5000) note(9000, { a: 'bleed', x });
+        continue;
+      }
+      if (o.a === 'gy') { note(score(tryMove(s, p, { a: 'gy', id: o.id }), p), { a: 'gy', id: o.id }); continue; }
       if (o.a === 'mana') {
         const m = E.perm(s, o.i);
         if (!deep || !m.d.once || !mainTurn) continue;
-        for (const c of m.d.mana) { if (!s.pl[p].hand.some(id => E.def(s, id).cost.includes(c))) continue; const w = tryMove(s, p, { a: 'mana', i: o.i, c }), b = bestSpell(w, p, () => 0, false); if (b.mv) note(b.v, { a: 'mana', i: o.i, c }); }
+        for (const c of E.manaOf(s, m)) { if (!s.pl[p].hand.some(id => E.def(s, id).cost.includes(c))) continue; const w = tryMove(s, p, { a: 'mana', i: o.i, c }), b = bestSpell(w, p, () => 0, false); if (b.mv) note(b.v, { a: 'mana', i: o.i, c }); }
         continue;
       }
       const d = o.a === 'cast' ? E.def(s, o.id) : E.perm(s, o.i).d;
       if (d.id === 'pact' && o.a === 'use' && (s.step !== 'main2' || s.active !== p || s.pl[p].life <= 5)) continue;
-      if (o.a === 'use' && d.id === 'forge') continue; // handled in extras()
+      if (o.a === 'use' && (NEVER[d.id] || (d.id === 'dreamkeeper' && o.n === 0))) continue; // no use, or handled in extras()
+      if (o.a === 'cast' && (d.id === 'springtide' || (LATER[d.id] && !(s.active === p && s.step === 'main2')))) continue;
+      if (d.id === 'openvein') { if (deep && mainTurn && s.pl[p].hand.some(id => E.def(s, id).id === 'wildburst')) { const w = tryMove(s, p, { a: 'cast', id: o.id }); const b = w.over === null ? E.options(w, p).find(o => o.a === 'bleed') : null; if (b) { E.act(w, p, { a: 'bleed', x: b.maxX }); if (bestSpell(w, p, () => 0, false).v > 5000) note(9000, { a: 'cast', id: o.id }); } } continue; }
       if (d.id === 'bargain') { if (deep && mainTurn) { const w = tryMove(s, p, { a: 'cast', id: o.id }), b = bestSpell(w, p, () => 0, false); if (b.mv) note(b.v, { a: 'cast', id: o.id }); } continue; }
-      for (const mv of expand(s, o)) { const w = tryMove(s, p, mv); note(score(w, p) + (d.id === 'insight' && s.step === 'main2' ? 2.5 : 0), mv); }
+      for (const mv of expand(s, o)) { const w = tryMove(s, p, mv); note(score(w, p) + (d.id === 'insight' && s.step === 'main2' ? 2.5 : 0) + (o.a === 'cast' && LATER[d.id] || 0), mv); }
     }
     return { mv: best, v: top, seen };
   }
@@ -171,8 +254,8 @@
 
   // Hard: play the best few ideas out to the start of this player's next turn, in several possible worlds, and compare.
   function playOut(s, p, seen, rand) {
-    const ideas = seen.sort((a, b) => b.v - a.v).slice(0, 6), sum = ideas.map(() => 0), end = s.turn + 2, t0 = Date.now();
-    for (let k = 0; k < 10 && (k < 3 || Date.now() - t0 < 700); k++) {
+    const ideas = seen.sort((a, b) => b.v - a.v).slice(0, 6), sum = ideas.map(() => 0), end = s.turn + 2, t0 = Date.now(), budget = s.stack.length || /main|attack|block/.test(s.step) ? 600 : 200;
+    for (let k = 0; k < 10 && (k < 1 || Date.now() - t0 < budget); k++) {
       const base = imagine(s, p, rand);
       ideas.forEach((o, j) => {
         const w = E.clone(base, true);
@@ -187,12 +270,13 @@
   // The plain rule-of-thumb player. s must already be a copy.
   function quick(s, p, fuzz = none, level = 'medium', plan) {
     const q = s.pend;
-    if (q.type === 'choose' || q.type === 'order') return auto(s, q);
+    if (['choose', 'order', 'pay', 'aim'].includes(q.type)) return auto(s, q);
     if (q.type === 'attack') { const r = attack(s, p, fuzz); return plan && r.seen.length > 1 ? plan(r.seen) : { a: 'attack', ids: r.best }; }
     if (q.type === 'block') { const m = blocks(s, p, level === 'hard' ? 2 : 1); return plan && Object.keys(m).length ? plan([{ v: 1, mv: { a: 'block', map: m } }, { v: 0, mv: { a: 'block', map: {} } }]) : { a: 'block', map: m }; }
     if (s.stack.length && s.stack[s.stack.length - 1].ctl === p) return { a: 'pass' };
     const opts = E.options(s, p), lands = opts.filter(o => o.a === 'land');
-    if (lands.length) return { a: 'land', id: land(s, p, lands).id };
+    const l = lands.length && (!s.pl[p].lands || s.pl[p].life > 8) ? land(s, p, lands) : null;
+    if (l) return { a: 'land', id: l.id };
     if (!opts.some(o => o.a !== 'mana' || E.perm(s, o.i).d.once)) return { a: 'pass' };
     const still = score(ahead(E.clone(s, true), inFight(s)), p), b = bestSpell(s, p, fuzz, true), x = extras(s, p);
     if (plan) { const seen = b.seen.filter(o => o.v > still - 6); if (x) seen.push({ v: still + 1, mv: x }); if (!seen.length) return { a: 'pass' }; return plan(seen.concat({ v: Infinity, mv: { a: 'pass' } })); }
