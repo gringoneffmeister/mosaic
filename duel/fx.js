@@ -27,13 +27,13 @@
     return was;
   }
   function facts(g) {
-    return { turn: g.turn, step: g.step, atk: g.atk.slice(), life: g.pl.map(P => P.life), hand: g.pl.map(P => P.hand.slice()), stack: g.stack.map(x => x.i), pool: Object.values(g.pl[0].pool).reduce((a, n) => a + n, 0),
+    return { turn: g.turn, step: g.step, atk: g.atk.slice(), life: g.pl.map(P => P.life), hand: g.pl.map(P => P.hand.slice()), stack: g.stack.map(x => x.i), pre: before(g), pool: Object.values(g.pl[0].pool).reduce((a, n) => a + n, 0),
       bf: Object.fromEntries(g.bf.map(m => [m.id, { dmg: m.dmg, ctl: m.ctl, land: m.d.t === 'land' }])) };
   }
   const forget = () => { was = null; layer.innerHTML = ''; };
 
   /* called right after the new table is in the page */
-  function play(g, cardHtml) {
+  function play(g, cardHtml, hold) {
     const old = was, now = facts(g); was = now;
     if (!old || !old.bf) { // a fresh table: deal the hand
       if (on()) document.querySelectorAll('#app .hc').forEach((e, i) => e.animate([{ translate: '60px 170px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 330, delay: i * 55, fill: 'backwards', easing: 'cubic-bezier(.2,.9,.3,1.1)' }));
@@ -77,16 +77,16 @@
       if (d < 0) { S.thud(0.02); if (p === 0) S.buzz(30); } else S.chime(5, 0.05, 0.7);
     }
     const top = g.stack[g.stack.length - 1];
-    if (top && !old.stack.includes(top.i)) { sound = 'cast'; if (top.ctl === 1 && top.sp && on()) reveal(cardHtml(top.d)); }
+    if (top && !old.stack.includes(top.i)) { sound = 'cast'; if (top.ctl === 1 && top.sp && on()) reveal(cardHtml(top.d), hold || 830); }
     if (now.atk.length && !old.atk.length) sound = 'attack';
     if (!sound && now.pool > old.pool) sound = 'mana';
     if (sound) ({ draw: () => S.clack(0.05, 0.8, 0.5), land: () => S.clack(0.1, 0.7), arrive: () => S.tock(0.12, 0.8), die: () => S.capture(), hit: () => S.thud(), cast: () => S.whoosh(), attack: () => S.check(), mana: () => S.chime(3, 0, 0.4) })[sound]();
     aimLines(g);
   }
-  function reveal(html) { // the computer's spell, big enough to read
+  function reveal(html, ms) { // the computer's spell, big enough to read
     const n = document.createElement('div'), w = Math.min(190, innerWidth * 0.46), f = face(1), b = box(f); n.className = 'reveal'; n.innerHTML = html;
     const c = { x: innerWidth / 2, y: innerHeight * 0.4, w, h: w * 1.42 };
-    put(n, c, 830, [{ translate: `${b.x - c.x}px ${b.y - c.y}px`, scale: 0.2, opacity: 0.4 }, { translate: '0 0', scale: 1, opacity: 1, offset: 0.24 }, { translate: '0 0', scale: 1, opacity: 1, offset: 0.8 }, { translate: '0 0', scale: 0.7, opacity: 0 }]);
+    put(n, c, ms, [{ translate: `${b.x - c.x}px ${b.y - c.y}px`, scale: 0.2, opacity: 0.4 }, { translate: '0 0', scale: 1, opacity: 1, offset: 200 / ms }, { translate: '0 0', scale: 1, opacity: 1, offset: 0.8 }, { translate: '0 0', scale: 0.7, opacity: 0 }]);
   }
 
   /* arrows */
@@ -109,8 +109,8 @@
   }
 
   /* creatures strike before the damage is shown; resolves when the blow lands */
-  const fighting = s => ['attack', 'block', 'damage'].includes(s);
-  const due = g => !!(was && was.atk && was.atk.length && fighting(was.step) && !fighting(g.step));
+  const before = g => ['attack', 'block'].includes(g.step) || (g.step === 'damage' && !!g.pend && g.pend.type === 'split'); // creatures haven't struck yet
+  const due = g => !!(was && was.atk && was.atk.length && was.pre && !before(g));
   function strike(g, idOf, blk) {
     let n = 0;
     for (const i of was.atk) {

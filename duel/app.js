@@ -1,12 +1,12 @@
 // Midnight Orchid: screens and taps. You are player 0, the computer is player 1.
 (function () {
   'use strict';
-  const E = Duel, { C, DECKS } = E, ME = 0, FOE = 1, F = DuelFx, S = F.S;
+  const E = Duel, { C, DECKS } = E, ME = 0, FOE = 1, F = DuelFx, S = F.S, T = DuelTale;
   const $ = q => document.querySelector(q), app = $('#app'), veil = $('#veil');
   const read = k => { try { return JSON.parse(localStorage.getItem('mosaic:duel:' + k)); } catch { return null; } };
   const write = (k, v) => { try { v === null ? localStorage.removeItem('mosaic:duel:' + k) : localStorage.setItem('mosaic:duel:' + k, JSON.stringify(v)); } catch { /* private browsing */ } };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  let g = null, opt = Object.assign({ deck: 'tide', level: 'medium', rules: 'classic' }, read('opt')), rec = Object.assign({ won: 0, lost: 0 }, read('rec'));
+  let g = null, opt = Object.assign({ deck: 'tide', level: 'medium', rules: 'classic', tell: true }, read('opt')), rec = Object.assign({ won: 0, lost: 0 }, read('rec'));
   let ui = {}, run = 0, busy = false;
   const fresh = () => ({ aim: null, atk: null, blk: null, sel: null, through: 0, done: 0, burnOk: false, note: '', undo: [], fast: false, keep: null, pre: null });
 
@@ -54,6 +54,8 @@
         <img src="art/${FACE[k]}.jpg" alt=""><div><b>${d.name}</b><small>${[...d.cols].map(c => pip(c)).join('')} ${d.blurb}</small></div></button>`).join('')}</div>`).join('')}
       ${MY.tiles(my ? opt.mine : null)}
       <h2>Computer</h2><div class="seg">${['easy', 'medium', 'hard'].map(l => `<button class="${opt.level === l ? 'on' : ''}" data-a="level" data-v="${l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div>
+      <h2>Explain moves</h2><div class="seg">${[[1, 'On'], ['', 'Off']].map(([k, t]) => `<button class="${!!opt.tell === !!k ? 'on' : ''}" data-a="explain" data-v="${k}" aria-pressed="${!!opt.tell === !!k}">${t}</button>`).join('')}</div>
+      <p class="era">${opt.tell ? 'The game stops and shows you what hit you, and why. The computer plays slower.' : 'The computer plays at full speed.'}</p>
       <h2>Rules</h2><div class="seg">${[['classic', 'Classic'], ['modern', 'Modern']].map(([k, t]) => `<button class="${opt.rules === k ? 'on' : ''}" data-a="era" data-v="${k}" aria-pressed="${opt.rules === k}">${t}</button>`).join('')}</div>
       <p class="era">${opt.rules === 'modern' ? "Today's rules: no mana burn, redraw any hand, tapped blockers hit back." : 'The 1990s way: mana burn, tapped blockers deal no damage, one of each legend.'}</p>
       <div class="stackb play">${saved ? '<button class="btn go" data-a="resume">Continue your duel</button>' : ''}<button class="btn ${saved ? '' : 'go'}" data-a="start">New duel</button></div><div class="stackb"><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="names">Card names</button></div>
@@ -106,7 +108,20 @@
   async function show() { // redraw, letting creatures strike first when combat damage was just dealt
     const me = run;
     if (F.due(g)) { const ms = F.strike(g, null, ui.lastBlk || {}); if (ms) await pace(ms); if (me !== run) return; }
+    while (ui.told && ui.told.length) { await stopAndShow(ui.told.shift()); if (me !== run) return; }
     draw();
+  }
+  function did(p, mv) { const t = T.act(g, p, mv); if (t && opt.tell) (ui.told = ui.told || []).push(t); }
+  let heard = null;
+  function stopAndShow(t) { // what just hit you, and why. Nothing moves until you have seen it.
+    const fit = innerHeight < 640 ? 4 : 5, more = Math.max(0, t.rows.length - fit), rows = t.rows.slice(0, fit), art = (d, pt) => `<img src="art/${d === 'you' ? look(ME).face : C[d].pic || d}.jpg" alt="">${pt ? `<u>${pt.join('/')}</u>` : ''}`;
+    const mark = r => (!r.mark ? '' : `<i class="${/^-/.test(r.mark) || r.mark === 'x' ? '' : 'w'}">${{ x: '✕', back: '↩', theirs: '⇄', tap: '⟳' }[r.mark] || r.mark.replace('-', '−')}</i>`), name = d => (d === 'you' ? 'You' : C[d].name);
+    const one = rows.length === 1 && rows[0].vic && rows[0], left = t.life === null ? '' : `<p class="now">${t.life > 0 ? `You have ${t.life} life left.` : 'That was your last life.'}</p>`;
+    const src = one && (one.src ? (one.pt ? `<div class="tc">${art(one.src, one.pt)}<b>${name(one.src)}</b></div>` : `<div class="tc card">${big(C[one.src])}</div>`) : '');
+    sheet(one ? `<p class="now">${t.kind}</p><h3>${one.t}.</h3><div class="tpair">${src}${src ? '<span>➜</span>' : ''}<div class="tc hit ${/^[x-]/.test(one.mark) && one.vic !== 'you' && one.mark === 'x' ? 'gone' : ''}">${art(one.vic)}${mark(one)}<b>${name(one.vic)}</b></div></div>${left}<button class="btn go" data-a="got">Got it</button>`
+      : `<h3>${t.kind}</h3><div class="tl">${rows.map(r => `<div class="${r.good ? 'good' : ''}">${r.src ? `<span class="ti">${art(r.src, r.pt)}</span>` : ''}${r.vic ? `${r.src ? '<s>➜</s>' : ''}<span class="ti hit ${r.mark === 'x' ? 'gone' : ''}">${art(r.vic)}${mark(r)}</span>` : ''}<p>${r.t}.</p></div>`).join('')}</div>${more ? `<p class="now">And ${more} more.</p>` : ''}${left}<button class="btn go" data-a="got">Got it</button>`);
+    veil.classList.add('told'); F.layer.querySelectorAll('.reveal').forEach(e => e.remove());
+    return new Promise(r => { heard = () => { heard = null; veil.classList.remove('told'); close(); r(); }; });
   }
   function auto() { // answers that never need a question
     const q = g.pend;
@@ -122,22 +137,22 @@
     while (g && me === run && g.over === null) {
       const had = g.stack.length, ans = auto();
       if (g.atk.length) ui.lastBlk = Object.assign({}, g.blk);
-      if (ans !== null) { E.act(g, ME, { a: 'pay', yes: ans }); if (g.pend && g.pend.op !== 'orback') { draw(); await pace(250); } }
+      if (ans !== null) { did(ME, { a: 'pay', yes: ans }); if (g.pend && g.pend.op !== 'orback') { draw(); await pace(250); } }
       else if (g.pend.p === FOE) {
         await sleep(30);
         if (me !== run) return;
         const mv = DuelBot.move(g, FOE, g.level), logged = g.logn;
-        E.act(g, FOE, mv);
+        did(FOE, mv);
         if (Object.keys(g.blk).length) ui.lastBlk = Object.assign({}, g.blk);
         if (mv.a !== 'pass') note(logged);
-        if (mv.a === 'pass' && !had && !F.due(g)) continue;
+        if (mv.a === 'pass' && !had && !F.due(g) && !(ui.told && ui.told.length)) continue;
         await show();
-        await pace(mv.a === 'pass' ? 200 : mv.a === 'land' ? 260 : mv.a === 'attack' ? 450 : g.stack.length ? (g.stack[g.stack.length - 1].sp ? 850 : 450) : 280);
+        await pace(opt.tell ? (mv.a === 'pass' ? 450 : mv.a === 'land' ? 900 : mv.a === 'attack' ? 1200 : g.stack.length ? (g.stack[g.stack.length - 1].sp ? 1500 : 1000) : 500) : mv.a === 'pass' ? 200 : mv.a === 'land' ? 260 : mv.a === 'attack' ? 450 : g.stack.length ? (g.stack[g.stack.length - 1].sp ? 850 : 450) : 280);
       } else if (skip()) {
         const logged = g.logn, turn = g.turn;
-        E.act(g, ME, g.pend.type === 'attack' ? { a: 'attack', ids: E.attackers(g).filter(m => m.d.must).map(m => m.i) } : { a: 'pass' });
-        if (had) { note(logged); await show(); await pace(300); } else if (turn !== g.turn) { ui.note = ''; await show(); await pace(220); }
-        else if (g.logn !== logged || F.due(g)) { note(logged); await show(); await pace(280); }
+        did(ME, g.pend.type === 'attack' ? { a: 'attack', ids: E.attackers(g).filter(m => m.d.must).map(m => m.i) } : { a: 'pass' });
+        if (had) { note(logged); await show(); await pace(opt.tell ? 700 : 300); } else if (turn !== g.turn) { ui.note = ''; await show(); await pace(220); }
+        else if (g.logn !== logged || F.due(g) || (ui.told && ui.told.length)) { note(logged); await show(); await pace(280); }
       } else break;
       if (me !== run) return;
     }
@@ -155,7 +170,7 @@
   function send(mv) {
     const logged = g.logn, before = mv.a === 'mana' || mv.a === 'land' ? E.pack(g) : null, rng = g.rng, libs = g.pl.map(P => P.lib.length).join();
     if (mv.a === 'block') ui.lastBlk = Object.assign({}, mv.map);
-    try { E.act(g, ME, mv); } catch (e) { toast(e.message[0].toUpperCase() + e.message.slice(1)); return; }
+    try { did(ME, mv); } catch (e) { toast(e.message[0].toUpperCase() + e.message.slice(1)); return; }
     // Taking back a land is fine as long as nothing new was seen or decided.
     if (before && g.over === null && g.rng === rng && g.pl.map(P => P.lib.length).join() === libs && !g.stack.length && g.pend.p === ME && g.pend.type === 'act') ui.undo.push(before); else ui.undo = [];
     ui.aim = ui.atk = ui.bands = ui.blk = ui.sel = ui.pre = null; ui.burnOk = false;
@@ -266,7 +281,7 @@
     app.innerHTML = `<div class="table ${fight ? 'fight' : ''} ${g.active === ME ? 'my' : 'its'}" style="--a:var(--${look(FOE).cols[0]});--b:var(--${look(ME).cols[0]})">${who(FOE)}${row(FOE)}${fight ? row(ME) + middle(say) : middle(say) + row(ME)}${who(ME)}
       <div class="btns">${btns}</div><div class="hand">${hand.map(id => hcard(E.def(g, id), `data-a="hand" data-i="${id}" data-k="c${id}"`, can.has(id) ? 'can' : '')).join('')}</div></div>`;
     fit();
-    F.play(g, big);
+    F.play(g, big, opt.tell && !ui.fast ? 1500 : 0);
   }
   function fit() { // everything gets a place, however many cards there are
     app.querySelectorAll('.strip').forEach(e => { for (const w of [40, 34, 29, 24, 20]) { e.style.setProperty('--tw', w + 'px'); if (e.offsetHeight <= 74) break; } });
@@ -377,6 +392,7 @@
     <h4>Combat</h4><p>The attacker picks attackers, the defender picks blockers. Unblocked creatures hit the player. Blocked ones fight. Only fliers block fliers. First strike hits first. ${now ? 'If several creatures block one attacker, the attacker splits its damage among them. You can respond between first strikes and regular damage. A tapped blocker still deals damage.' : 'A tapped blocker deals no damage.'}</p>
     <h4>Bands</h4><p>Some creatures band together. When you attack with one, tap Band to march it with others: any number that band, plus one that doesn't. If one of them is blocked, all of them are. You decide which of them takes the damage. It works for blockers too: if one of several blockers bands, the defender decides who takes the damage.</p>
     <h4>Responding</h4><p>Instants can be played at any time, even on top of another spell. The last one played happens first. The game stops and asks whenever you hold something you could use.</p>
+    <h4>Explain moves</h4><p>When it is on, the game stops whenever something hits you or your cards, and shows what did it. The computer also plays slower. Turn it off on the first screen or in the ••• menu.</p>
     <h4>Legends and Worlds</h4><p>${now ? 'Each player can have one of each Legendary card. If you get a second, you choose which stays.' : 'Only one of each Legendary card can be in play, whoever owns it: the second one to arrive is lost.'} A new World replaces the old one.</p>
     <h4>Pay or lose it</h4><p>Some cards cost something every turn. The game asks at the start of your turn, before you draw, so it matters which lands are untapped.</p>
     <h4>Playing a card</h4><p>A gold outline means you can play it now. Drag it up to the table, or straight onto its target. Or tap it to read it and cast from there. Undo takes back a land you just played or tapped.</p></div><button class="btn go" data-a="close">Got it</button>`;
@@ -417,8 +433,9 @@
 
   const DO = {
     deck: v => { opt.deck = v.v; opt.mine = null; write('opt', opt); home(); }, level: v => { opt.level = v.v; write('opt', opt); home(); }, era: v => { const y = scrollY; opt.rules = v.v; write('opt', opt); home(); scrollTo(0, y); },
+    explain: v => { const y = scrollY; opt.tell = !!v.v; write('opt', opt); home(); scrollTo(0, y); }, tell: () => { opt.tell = !opt.tell; write('opt', opt); DO.menu(); }, got: () => { if (heard) heard(); },
     start, resume, home, close: () => { ui.pre = null; close(); if (g) draw(); }, rules: () => sheet(RULES(g ? !!g.modern : opt.rules === 'modern')),
-    menu: () => sheet(`<h3>Menu</h3><button class="btn" data-a="mute">Sound: ${S.muted ? 'off' : 'on'}</button><button class="btn" data-a="log">What happened</button><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="home">Leave the table (saved)</button>${g.over === null ? '<button class="btn" data-a="concede">Concede</button>' : ''}<button class="btn go" data-a="close">Back to the duel</button>`),
+    menu: () => sheet(`<h3>Menu</h3><button class="btn" data-a="mute">Sound: ${S.muted ? 'off' : 'on'}</button><button class="btn" data-a="tell">Explain moves: ${opt.tell ? 'on' : 'off'}</button><button class="btn" data-a="log">What happened</button><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="home">Leave the table (saved)</button>${g.over === null ? '<button class="btn" data-a="concede">Concede</button>' : ''}<button class="btn go" data-a="close">Back to the duel</button>`),
     concede: () => sheet('<h3>Concede this duel?</h3><p class="now">It counts as a loss.</p><button class="btn" data-a="concede2">Yes, concede</button><button class="btn go" data-a="close">Keep playing</button>'),
     concede2: () => { run++; busy = false; g.over = FOE; g.gaveUp = true; save(); draw(); finish(); },
     log: () => { let t = 0; sheet(`<h3>What happened</h3><div class="logl">${g.log.slice(-90).map(l => (l.turn !== t ? ((t = l.turn), `<b>Turn ${t}</b>`) : '') + `<div>${line(l)}</div>`).join('')}</div><button class="btn go" data-a="close">Close</button>`); veil.firstChild.scrollTop = 1e6; },
@@ -534,7 +551,7 @@
   document.addEventListener('pointercancel', e => { if (dr && e.pointerId === dr.pid) drop(true); });
   document.addEventListener('contextmenu', e => { if (e.target.closest('.table')) e.preventDefault(); });
   addEventListener('resize', () => { if (g && !dr && app.querySelector('.table')) fit(); });
-  document.addEventListener('click', e => { if (e.isTrusted && performance.now() < quietUntil) return; if (e.target === veil) { if (ui.aim && !ui.aim.forced) DO.cancel(); else close(); return; } const b = e.target.closest('[data-a]'); if (b && !b.disabled && DO[b.dataset.a]) DO[b.dataset.a](b.dataset); });
+  document.addEventListener('click', e => { if (e.isTrusted && performance.now() < quietUntil) return; if (e.target === veil) { if (heard) return; if (ui.aim && !ui.aim.forced) DO.cancel(); else close(); return; } const b = e.target.closest('[data-a]'); if (b && !b.disabled && DO[b.dataset.a]) DO[b.dataset.a](b.dataset); });
   document.addEventListener('change', async e => {
     if (e.target.id !== 'namefile' || !e.target.files[0]) return;
     const map = parseNames((await e.target.files[0].text()).slice(0, 60000)), n = useNames(map);

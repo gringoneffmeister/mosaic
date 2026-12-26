@@ -322,6 +322,20 @@ const anyDeck = n => { // any legal pile of cards: four of everything can meet a
 for (const keep of [true, false]) { const s = table(), o = put(s, 'oldman', 0), a = put(s, 'pridecub', 1); use(s, o, B(a)); eq(a.ctl, 0); for (let k = 0; k < 60 && !(s.pend.type === 'pay'); k++) { drain(s); E.act(s, s.pend.p, s.pend.type === 'attack' ? { a: 'attack', ids: [] } : s.pend.type === 'choose' ? { a: 'choose', ids: s.pend.opts.slice(0, s.pend.n) } : { a: 'pass' }); } eq([s.pend.op, s.pend.p], ['letgo', 0]); E.act(s, 0, { a: 'pay', yes: keep }); eq([a.ctl, o.tapped], keep ? [0, true] : [1, false], 'you may let go'); }
 { const s = table(); s.modern = true; const a = put(s, 'pridecub', 0), l = put(s, 'hedgemaze', 0); drain(s); both(s); E.act(s, 0, { a: 'attack', ids: [a.i] }); while (s.step !== 'damage') both(s); use(s, l, B(a)); eq([a.tapped, s.pl[1].life], [false, 18], 'modern: untap your own attacker after it hits'); }
 
+/* explaining what hit you */
+{ const T = require('./tale.js'), words = t => (t ? t.rows.map(r => r.t) : null);
+  const foe = (cards, mine, tgt, x) => { const s = table({ active: 1 }), m = mine.map(c => put(s, c, 0)); const id = give(s, cards, 1); s.pl[1].pool = { W: 9, U: 9, B: 9, R: 9, G: 9, C: 9, A: 0 }; drain(s); to(s, 'main1', 1); s.pl[1].pool = { W: 9, U: 9, B: 9, R: 9, G: 9, C: 9, A: 0 }; const mv = { a: 'cast', id }; if (tgt) mv.tgt = tgt(m); if (x) mv.x = x; T.act(s, 1, mv); T.act(s, 1, { a: 'pass' }); return [words(T.act(s, 0, { a: 'pass' })), s]; };
+  eq(foe('dread', ['dawnwarden'], m => B(m[0]))[0], ['Shadow on the Wall destroys your Dawn Warden']);
+  eq(foe('skyfire', ['pridecub'], m => B(m[0]))[0], ['Skyfire does 3 damage and kills your Pride Cub']);
+  eq(foe('skyfire', ['dawnwarden'], m => B(m[0]))[0], ['Skyfire does 3 damage to your Dawn Warden. It lives']);
+  eq(foe('skyfire', [], () => PL(0))[0], ['Skyfire hits you for 3']);
+  eq(foe('disarm', ['quietabbot'], m => B(m[0]))[0], ['Sword in the Field removes your Quiet Abbot from the game']);
+  eq(foe('pridecub', ['dawnwarden'])[0], null, 'a new creature on the other side needs no stop');
+  eq(E.watch, null, 'stops listening');
+  for (const [mine, theirs, want] of [[['pridecub'], 'sandtyrant', ['Sand Tyrant (5/5) killed your Pride Cub']], [['greatworm'], 'sandtyrant', ['Sand Tyrant (5/5) killed your Great Green Worm', 'Your Great Green Worm killed Sand Tyrant']], [[], 'sandtyrant', ['Sand Tyrant (5/5) hits you for 5']]]) { const s = table({ active: 1 }), m = mine.map(c => put(s, c, 0)), a = put(s, theirs, 1); let got = null, hit = false; for (let k = 0; k < 40 && s.step !== 'main2'; k++) { const q = s.pend, t = T.act(s, q.p, q.type === 'attack' ? { a: 'attack', ids: [a.i] } : q.type === 'block' ? { a: 'block', map: { [m[0].i]: a.i } } : { a: 'pass' }); if (t && t.kind === 'The fight') got = t; } eq(words(got), want); }
+  { const s = table(), w = put(s, 'pridecub', 0), id = give(s, 'dayofruin', 0); drain(s); s.pl[0].pool.W = 9; T.act(s, 0, { a: 'cast', id }); T.act(s, 0, { a: 'pass' }); eq([T.act(s, 1, { a: 'pass' }), alive(s, w)], [null, false], 'your own spell needs no telling'); }
+}
+
 /* bands */
 for (const now of [false, true]) {
   const T = o => { const s = table(o); s.modern = now; return s; }, war = (s, ids, bands, bl) => { drain(s); both(s); E.act(s, s.pend.p, { a: 'attack', ids: ids.map(m => m.i), bands: bands.map(b => b.map(m => m.i)) }); both(s); if (s.pend.type === 'block') E.act(s, s.pend.p, { a: 'block', map: Object.fromEntries(bl.map(([b, a]) => [b.i, a.i])) }); }, sp = (s, l) => E.act(s, s.pend.p, { a: 'split', dmg: Object.fromEntries(l.map(([m, n]) => [m.i, n])) });

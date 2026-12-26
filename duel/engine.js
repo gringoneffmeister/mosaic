@@ -23,6 +23,10 @@
   }
   function shuffle(s, a) { for (let i = a.length - 1; i > 0; i--) { const j = rand(s, i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   const say = (s, p, m) => { if (s.log) { s.log.push({ n: ++s.logn, turn: s.turn, p, m }); if (s.log.length > 200) s.log.shift(); } };
+  // For explaining what happened: while E.watch is a list, everything lost goes on it with its cause, s.by = [card, controller, 1 if a spell or ability did it].
+  const tell = (s, k, more) => { if (E.watch && s.log) E.watch.push(Object.assign({ k, by: s.by || null }, more)); };
+  const as = (s, by, f) => { const old = s.by; s.by = by; f(); s.by = old; };
+  const whose = m => [m.d.id, m.ctl];
   const def = (s, id) => C[s.cards[id].d];
   const perm = (s, i) => s.bf.find(m => m.i === i);
   const isCr = m => m.d.t === 'creature' || !!m.anim;
@@ -50,7 +54,7 @@
 
   /* ---------- things waiting to happen, in order ---------- */
   // Everything queued while one thing resolves goes ahead of what was already waiting, in the order it was queued.
-  const enq = (s, ...ops) => { s.q.splice(s.ins, 0, ...ops); s.ins += ops.length; };
+  const enq = (s, ...ops) => { if (s.by) for (const o of ops) o.by = s.by; s.q.splice(s.ins, 0, ...ops); s.ins += ops.length; };
   const ask = (s, q) => enq(s, { op: 'ask', ask: q });
   const askPay = (s, q) => enq(s, { op: 'ask', ask: Object.assign({ type: 'pay' }, q) });
 
@@ -69,28 +73,30 @@
     for (let k = free; k < n; k++) enq(s, { op: 'chain', p });
   }
   function gain(s, p, n) { if (n > 0) { s.pl[p].life += n; say(s, p, `gains ${n} life`); } }
-  function lose(s, p, n) { if (n > 0) { s.pl[p].life -= n; say(s, p, `loses ${n} life`); } }
+  function lose(s, p, n) { if (n > 0) { s.pl[p].life -= n; tell(s, 'life', { p, n }); say(s, p, `loses ${n} life`); } }
   function discard(s, p, id) {
     const P = s.pl[p], k = P.hand.indexOf(id);
     if (k < 0) return;
     P.hand.splice(k, 1);
     (mine(s, p).some(m => m.d.pact) ? P.ex : P.gy).push(id);
+    tell(s, 'discard', { p, id, d: s.cards[id].d });
     say(s, p, `discards ${def(s, id).name}`);
   }
   function discardRandom(s, p, n) { for (; n > 0 && s.pl[p].hand.length; n--) discard(s, p, s.pl[p].hand[rand(s, s.pl[p].hand.length)]); }
-  function mill(s, p, n) { const P = s.pl[p]; P.gy.push(...P.lib.splice(0, n)); say(s, p, `loses the top ${n === 1 ? 'card' : n + ' cards'} of the library`); }
+  function mill(s, p, n) { const P = s.pl[p]; P.gy.push(...P.lib.splice(0, n)); tell(s, 'mill', { p, n }); say(s, p, `loses the top ${n === 1 ? 'card' : n + ' cards'} of the library`); }
   function hurt(s, src, t, n, combat) { // src: a permanent or a stack item
     if (n <= 0) return 0;
     const col = src.sp !== undefined ? src.col : colOf(src);
     if (combat && s.peace) return 0;
     if (src.masked) reveal(s, src);
+    const by = [src.d.id, src.ctl, src.sp !== undefined ? 1 : 0], pt = E.watch && s.log && src.i && src.sp === undefined && isCr(src) ? [pow(s, src), tou(s, src)] : null;
     if (t.k === 'pl') {
       const P = s.pl[t.p];
       if (mine(s, t.p).some(m => m.d.id === 'icerift')) return 0;
       if (col.includes('R') && P.ward > 0) { P.ward--; say(s, t.p, 'wards off the damage'); return 0; }
-      P.life -= n;
+      P.life -= n; tell(s, 'life', { p: t.p, n, by, from: src.i, combat: !!combat, pt, hit: true });
       say(s, t.p, `takes ${n} from ${src.d.name}`);
-      if (src.d.hits && src.d.t === 'creature') src.d.hits(E, s, src, t.p);
+      if (src.d.hits && src.d.t === 'creature') as(s, by, () => src.d.hits(E, s, src, t.p));
     } else {
       const m = perm(s, t.i);
       if (!m || (m.d.pro && col.includes(m.d.pro))) return 0;
@@ -98,7 +104,7 @@
       if (m.shield) { const k = Math.min(n, m.shield); m.shield -= k; n -= k; }
       if (m.redir) { const k = Math.min(n, m.redir); m.redir -= k; n -= k; hurt(s, src, { k: 'pl', p: m.ctl }, k); }
       if (n <= 0) return 0;
-      m.dmg += n;
+      m.dmg += n; tell(s, 'dmg', { i: m.i, d: m.d.id, ctl: m.ctl, n, by, combat: !!combat, pt });
       if (src.d.feeds && src.fed) m.fed.push(src.i);
     }
     if (src.fed) for (const a of s.bf) if (a.d.id === 'lifethread' && a.on === src.i) gain(s, a.ctl, n);
@@ -128,6 +134,7 @@
   function leave(s, m, to) {
     const k = s.bf.indexOf(m);
     if (k < 0) return;
+    if (E.watch && s.log) tell(s, 'left', { i: m.i, id: m.id, d: m.d.id, ctl: m.ctl, to: m.ash && to === 'gy' ? 'ex' : to, cr: isCr(m), low: isCr(m) && tou(s, m) <= 0, aura: m.d.t === 'aura' });
     s.bf.splice(k, 1);
     const card = s.cards[m.id], died = isCr(m) && to === 'gy';
     if (to === 'gy' && m.ash) to = 'ex';
@@ -139,7 +146,7 @@
       say(s, m.ctl, `${m.d.name} dies`);
       for (const f of new Set(m.fed)) { const b = perm(s, f); if (b) { b.ctr += b.d.feeds || 1; say(s, b.ctl, `${b.d.name} grows`); } }
     }
-    if (m.d.gone) m.d.gone(E, s, m, died);
+    if (m.d.gone) as(s, whose(m), () => m.d.gone(E, s, m, died));
     if (m.d.bones && m.on !== null) { const h = perm(s, m.on); if (h) leave(s, h, 'gy'); }
     if (m.pair) { const h = perm(s, m.pair); if (h) leave(s, h, 'gy'); }
   }
@@ -157,6 +164,7 @@
     if (k < 0) return false;
     const [it] = s.stack.splice(k, 1);
     done(s, it);
+    tell(s, 'counter', { d: it.d.id, ctl: it.ctl });
     say(s, it.ctl, `${it.d.name} is countered`);
     return true;
   }
@@ -169,13 +177,13 @@
     const keep = [];
     for (const h of s.holds) {
       const a = perm(s, h.src), b = perm(s, h.on);
-      if (a && b && (h.kind === 'aura' ? a.on === b.i : a.tapped && (h.kind !== 'old' || pow(s, b) <= pow(s, a)) && (h.kind !== 'queen' || a.ctl === h.ctl || h.ctl === undefined))) { if (h.kind === 'queen') h.ctl = a.ctl; keep.push(h); } else if (h.kind === 'queen' && b) { s.holds = s.holds.filter(x => x !== h); destroy(s, b.i, true); return true; }
+      if (a && b && (h.kind === 'aura' ? a.on === b.i : a.tapped && (h.kind !== 'old' || pow(s, b) <= pow(s, a)) && (h.kind !== 'queen' || a.ctl === h.ctl || h.ctl === undefined))) { if (h.kind === 'queen') h.ctl = a.ctl; keep.push(h); } else if (h.kind === 'queen' && b) { s.holds = s.holds.filter(x => x !== h); as(s, ['captivequeen', h.ctl === undefined ? 1 - b.base : h.ctl], () => destroy(s, b.i, true)); return true; }
     }
     s.holds = keep;
     for (const i of new Set(s.held.concat(keep.map(h => h.on)))) {
       const b = perm(s, i); if (!b) continue;
       const h = keep.filter(h => h.on === i).pop(), c = h ? perm(s, h.src).ctl : b.base;
-      if (b.ctl !== c) { b.ctl = c; b.sick = true; s.atk = s.atk.filter(x => x !== i); delete s.blk[i]; moved = true; }
+      if (b.ctl !== c) { tell(s, 'steal', { i, d: b.d.id, from: b.ctl, to: c, by: h ? whose(perm(s, h.src)) : null }); b.ctl = c; b.sick = true; s.atk = s.atk.filter(x => x !== i); delete s.blk[i]; moved = true; }
     }
     s.held = keep.map(h => h.on);
     return moved;
@@ -198,10 +206,10 @@
           const twins = s.bf.filter(x => x.d === m.d && x.ctl === m.ctl);
           if (twins.length > 1 && twins[0] === m && !s.q.some(q => q.ask && q.ask.op === 'legend' && q.ask.p === m.ctl && q.ask.arg === m.d.id)) ask(s, { p: m.ctl, zone: 'bf', opts: twins.map(x => x.i), n: 1, why: `You can only have one ${m.d.name}. Which one stays?`, op: 'legend', arg: m.d.id });
         }
-      } else for (const m of s.bf.filter(m => m.d.legend)) if (s.bf.some(x => x.d === m.d && x.i < m.i)) { say(s, m.ctl, `${m.d.name}: only one can be in play`); leave(s, m, 'gy'); again = true; }
+      } else for (const m of s.bf.filter(m => m.d.legend)) if (s.bf.some(x => x.d === m.d && x.i < m.i)) { say(s, m.ctl, `${m.d.name}: only one can be in play`); as(s, whose(s.bf.find(x => x.d === m.d && x.i < m.i)), () => leave(s, m, 'gy')); again = true; }
       const w = s.bf.filter(m => m.d.world);
-      for (const m of w.slice(0, -1)) { leave(s, m, 'gy'); again = true; }
-      for (const m of s.bf.filter(m => m.d.keep)) if (!m.d.keep(E, s, m)) { leave(s, m, 'gy'); again = true; }
+      for (const m of w.slice(0, -1)) { as(s, whose(w[w.length - 1]), () => leave(s, m, 'gy')); again = true; }
+      for (const m of s.bf.filter(m => m.d.keep)) if (!m.d.keep(E, s, m)) { as(s, whose(m), () => leave(s, m, 'gy')); again = true; }
     }
     const out = s.pl.map(P => P.life <= 0 || P.decked);
     if (s.over === null && (out[0] || out[1])) { s.over = out[0] && out[1] ? 'draw' : out[0] ? 1 : 0; s.pend = null; s.q = []; }
@@ -432,8 +440,8 @@
     settle(s);
   }
   function afterFight(s) { // things that happen when combat ends
-    for (const i of s.stone) destroy(s, i);
-    for (const i of s.hour) { const m = perm(s, i); if (m) { const c = m.ctl; leave(s, m, 'gy'); hurt(s, m, { k: 'pl', p: c }, 5); } }
+    for (const i of s.stone) as(s, (s.sby || {})[i] || null, () => destroy(s, i));
+    for (const i of s.hour) { const m = perm(s, i); if (m) { const c = m.ctl; as(s, whose(m), () => leave(s, m, 'gy')); hurt(s, m, { k: 'pl', p: c }, 5); } }
     s.atk = []; s.blk = {}; s.order = {}; s.blocked = []; s.bands = []; s.stone = []; s.hour = [];
   }
 
@@ -442,7 +450,7 @@
   const COMBAT = ['attack', 'block', 'damage'];
   function go(s, step) {
     const was = s.step;
-    s.step = step; s.ins = 0;
+    s.step = step; s.ins = 0; s.by = null;
     if (COMBAT.includes(was) && !COMBAT.includes(step)) afterFight(s);
     if (was && (s.modern || !(COMBAT.includes(was) && COMBAT.includes(step)))) { burn(s); if (s.over !== null) return; }
     s.passes = 0; s.prio = s.active;
@@ -465,8 +473,8 @@
         break;
       }
       case 'upkeep':
-        for (const l of s.later.slice()) if (l.any || l.p === p) { if (--l.n > 0) continue; s.later.splice(s.later.indexOf(l), 1); LATER[l.op](s, l); }
-        for (const m of s.bf.slice()) if (m.d.upkeep && s.bf.includes(m) && (s.modern || !(m.d.t === 'artifact' && m.tapped && !m.d.awake))) m.d.upkeep(E, s, m);
+        for (const l of s.later.slice()) if (l.any || l.p === p) { if (--l.n > 0) continue; s.later.splice(s.later.indexOf(l), 1); as(s, l.by || null, () => LATER[l.op](s, l)); }
+        for (const m of s.bf.slice()) if (m.d.upkeep && s.bf.includes(m) && (s.modern || !(m.d.t === 'artifact' && m.tapped && !m.d.awake))) as(s, whose(m), () => m.d.upkeep(E, s, m));
         for (const m of mine(s, p)) if (m.shift) { const opts = s.bf.filter(x => x !== m && x.d.t === 'creature' && !x.masked && x.d !== m.d && !x.d.copy).map(x => x.i); if (opts.length) ask(s, { p, zone: 'bf', opts, n: 1, min: 0, why: 'Many-Faced One: become a copy of something else?', op: 'copy', arg: m.i }); }
         break;
       case 'draw': {
@@ -491,7 +499,7 @@
         break;
       case 'end':
         for (const m of s.bf.slice()) if (s.bf.includes(m)) {
-          if (m.d.fades || (m.rage && m.fought)) leave(s, m, 'gy'); else if (m.brief) leave(s, m, 'ex'); else if (m.d.end) m.d.end(E, s, m);
+          as(s, m.rage && m.fought ? ['redrage', m.ctl] : whose(m), () => { if (m.d.fades || (m.rage && m.fought)) leave(s, m, 'gy'); else if (m.brief) leave(s, m, 'ex'); else if (m.d.end) m.d.end(E, s, m); });
         }
         if (A.aside.length) { say(s, p, `picks up ${A.aside.length} set-aside card${A.aside.length > 1 ? 's' : ''}`); A.hand.push(...A.aside); A.aside = []; }
         break;
@@ -507,7 +515,7 @@
   }
   function resolve(s) {
     const it = s.stack.pop(), d = it.d, ab = it.sp ? null : d.ab[it.n], spec = it.sp ? d.tgt : ab.tgt;
-    s.ins = 0;
+    s.ins = 0; s.by = [d.id, it.ctl, 1]; tell(s, 'did', { sp: it.sp });
     if (spec) {
       const ok = targets(s, it.ctl, spec, { col: it.col, aura: d.t === 'aura', src: it.src });
       if (it.tgts) { it.tgts = it.tgts.filter(t => ok.some(o => same(o, t))); it.tgt = it.tgts[0]; }
@@ -536,7 +544,7 @@
   };
   const OPS = {
     ask: (s, q) => {
-      const a = q.ask;
+      const a = q.ask; if (q.by) a.by = q.by;
       if (a.type === 'pay') { if (a.who !== undefined && !perm(s, a.who)) return; if ((a.life && s.pl[a.p].life < a.life) || (a.cost && !payment(s, a.p, a.cost, a.x || 0))) return PAID[a.op](s, a, false); }
       if (a.late) { a.opts = s.pl[a.p].hand.slice(); a.n = Math.min(a.n, a.opts.length); }
       // Things may have moved since the question was queued.
@@ -571,7 +579,7 @@
       s.split = null;
       if (q.first && s.modern) { s.struck = quick; if (quick.length) s.gap = true; else enq(s, { op: 'hit', first: false }); } // modern: time to respond between the two
     },
-    chain: (s, q) => { const P = s.pl[q.p]; if (!P.hand.length) return mill(s, q.p, 1); ask(s, { p: q.p, zone: 'hand', late: true, n: 1, why: 'Chains of the Miser: discard a card before you draw.', op: 'discard' }); enq(s, { op: 'draw1', p: q.p }); },
+    chain: (s, q) => { const c = s.bf.find(m => m.d.id === 'miserchains'); if (c) s.by = whose(c); const P = s.pl[q.p]; if (!P.hand.length) return mill(s, q.p, 1); ask(s, { p: q.p, zone: 'hand', late: true, n: 1, why: 'Chains of the Miser: discard a card before you draw.', op: 'discard' }); enq(s, { op: 'draw1', p: q.p }); },
     draw1: (s, q) => { draw1(s, q.p); say(s, q.p, 'draws a card'); },
     shelf: (s, q) => { const P = s.pl[q.p], opts = [...new Set(P.drawn)].filter(id => P.hand.includes(id)); ask(s, { p: q.p, zone: 'hand', opts, n: Math.min(2, opts.length), why: 'Whispering Shelves: pick two of the cards you drew. Each goes back, unless you pay 4 life for it.', op: 'shelf' }); },
     trail: (s, q) => { const opts = s.pl[q.p].hand.filter(id => !['instant', 'sorcery', 'aura'].includes(def(s, id).t)); if (!opts.length) { if (q.no < 1) enq(s, { op: 'trail', p: 1 - q.p, no: q.no + 1 }); return; } ask(s, { p: q.p, zone: 'hand', opts, n: 1, min: 0, why: 'Everybody In: put a card into play, or stop.', op: 'evin', no: q.no }); },
@@ -654,7 +662,7 @@
   // Runs until someone has to decide something.
   function run(s) {
     while (s.over === null && !s.pend) {
-      if (s.q.length) { const q = s.q.shift(); s.ins = 0; OPS[q.op](s, q); if (!s.pend) settle(s); continue; }
+      if (s.q.length) { const q = s.q.shift(); s.ins = 0; s.by = q.by || null; OPS[q.op](s, q); if (!s.pend) settle(s); continue; }
       if (s.step === 'block' && s.passes === 0 && !s.modern) { // two or more blockers on one attacker: choose the damage order
         const i = s.atk.find(i => !s.order[i] && against(s, i).length > 1 && !banding(s, against(s, i)));
         if (i !== undefined) { s.pend = { p: s.active, type: 'order', atk: i, opts: against(s, i) }; continue; }
@@ -670,7 +678,7 @@
     if (s.over !== null) fail('game over');
     const q = s.pend;
     if (!q || q.p !== p) fail('not your decision');
-    s.ins = 0;
+    s.ins = 0; s.by = q.by || null;
     const uniq = a => Array.isArray(a) && new Set(a).size === a.length;
     if (q.type === 'attack') {
       if (mv.a !== 'attack' || !uniq(mv.ids)) fail('choose attackers');
@@ -693,7 +701,7 @@
       for (const k in s.blk) {
         const b = perm(s, +k), a = perm(s, s.blk[k]);
         reveal(s, b);
-        for (const i of bandOf(s, a.i).filter(i => s.atk.includes(i))) { if (perm(s, i).d.stone) s.stone.push(b.i); if (b.d.stone) s.stone.push(i); }
+        for (const i of bandOf(s, a.i).filter(i => s.atk.includes(i))) { const x = perm(s, i); if (x.d.stone) { s.stone.push(b.i); s.sby = Object.assign({}, s.sby, { [b.i]: whose(x) }); } if (b.d.stone) { s.stone.push(i); s.sby = Object.assign({}, s.sby, { [i]: whose(b) }); } }
         if (b.d.id === 'hourwalker') s.hour.push(b.i);
         say(s, p, `${b.d.name} blocks ${a.d.name}`);
       }
@@ -832,6 +840,6 @@
 
   const E = { C, DECKS, COL, newGame, act, options, targets, payment, maxX, clone, pack, unpack, attackers, blockers, canBlock, canAttack, how, deal, fairSplit, lethal, bandOf, okBands,
     perm, isCr, isArt, isEnch, isLand, has, pow, tou, cmc, mine, def, sources, canTap, manaOf, yields, same, shuffle, rand, colOf, landTypes, landsOf, count, live, sacrificable,
-    draw, gain, lose, discard, discardRandom, mill, hurt, leave, destroy, destroyAll, counter, ask, askPay, enq, enter, token, hold, tap, push, settle, run };
+    watch: null, draw, gain, lose, discard, discardRandom, mill, hurt, leave, destroy, destroyAll, counter, ask, askPay, enq, enter, token, hold, tap, push, settle, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.Duel = E;
 })(typeof self !== 'undefined' ? self : this);
