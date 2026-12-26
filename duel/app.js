@@ -39,7 +39,7 @@
   const cardName = t => (t.k === 'pl' ? (t.p === ME ? 'you' : 'the computer') : t.k === 'gy' ? E.def(g, t.id).name : t.k === 'st' ? (g.stack.find(x => x.i === t.i) || { d: {} }).d.name : (t.i !== undefined && E.perm(g, t.i) ? (E.perm(g, t.i).ctl === ME ? 'your ' : '') + E.perm(g, t.i).d.name : ''));
 
   /* ---------- home ---------- */
-  const FACE = { tide: 'dawnwarden', patrol: 'oathknight', company: 'pikesquare', keep: 'stormkite', tower: 'deepdjinn', grave: 'mindwraith', goblins: 'goblinchief', oldwood: 'greatworm', ember: 'emberwyrm', wild: 'forestheart', order: 'blackhand', deep: 'oldman', brass: 'tripod', dragons: 'runedragon' };
+  const FACE = { tide: 'dawnwarden', patrol: 'oathknight', company: 'pikesquare', keep: 'stormkite', tower: 'deepdjinn', grave: 'mindwraith', goblins: 'goblinchief', oldwood: 'greatworm', ember: 'emberwyrm', wild: 'forestheart', order: 'blackhand', deep: 'oldman', brass: 'tripod', angels: 'pridecub', nightride: 'fenstallion', dragons: 'runedragon' };
   const own = id => OWN[id][0], picked = () => (opt.mine ? MY.playable(opt.mine) : null); // the deck you made and chose, if it can be played
   const MY = DuelBuild.ui({ app, read, write, sheet, close, toast, pip, landPip, cost, key, pic, zoom: d => face(d), own, S, art: id => `<img src="art/${id}.jpg" alt="">`, home: keep => { const y = scrollY; home(); if (keep) scrollTo(0, y); }, start: () => start(), choose: id => { opt.mine = id; write('opt', opt); }, gone: id => { if (opt.mine === id) { opt.mine = null; write('opt', opt); } } });
   function home() {

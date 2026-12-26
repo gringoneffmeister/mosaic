@@ -203,6 +203,7 @@
   add('sickness', 'The Sickness', 'enchant', '2BB', 'B: 1 damage to every creature and both players.\nEnd of turn: lose this if no creature is in play.', { ab: [{ name: '1 damage to everyone', cost: 'B', fx: (E, s, it) => { for (const m of s.bf.filter(E.isCr)) E.hurt(s, it, { k: 'bf', i: m.i }, 1); for (const p of [0, 1]) E.hurt(s, it, { k: 'pl', p }, 1); } }], end: (E, s, m) => { if (!s.bf.some(E.isCr)) E.leave(s, m, 'gy'); } });
   add('twourns', 'Two Urns', 'sorcery', '1BB', "Remove two creatures that aren't artifacts from the game. 5 damage to you.", { tgt: 'plaincr', bad: true, multi: [2, 2], fx: (E, s, it) => { for (const t of it.tgts) { const m = E.perm(s, t.i); if (m) E.leave(s, m, 'ex'); } E.hurt(s, it, { k: 'pl', p: it.ctl }, 5); } });
   add('blackmoon', 'Black Moon', 'enchant', '1B', 'Black creatures get +1/+1, whoever controls them.', { stat: (E, s, x, m) => (E.isCr(m) && E.colOf(m).includes('B') ? [1, 1] : [0, 0]) });
+  add('wickedvigor', 'Wicked Vigor', 'aura', 'B', 'The creature this is on gets +2/+1.', { tgt: 'creature', pic: 'masterbelow', stat: (E, s, x, m) => (x.on === m.i ? [2, 1] : [0, 0]) });
 
   /* ---------- more red ---------- */
   cr('groveape', 'Grove Ape', 'R', 1, 1, 'Ape', 'Gets +1/+2 while you control a Grove-type land.', { dyn: (E, s, m) => (E.landsOf(s, m.ctl, 'G') ? [2, 3] : [1, 1]) });
@@ -368,6 +369,14 @@
       meadow: 18, borderfort: 1, quarry: 1, forge: 1,
       bannerman: 4, mesamare: 4, snowknight: 4, frostrider: 4, doorshield: 2, siegetusk: 2, pikesquare: 2, dawnwarden: 3,
       banner: 4, disarm: 4, unmake: 1, landtithe: 1, pacthelm: 1, palecharm: 1, orchid: 1, sunloop: 1 } },
+    angels: { name: 'Angel Guard', cols: 'W', blurb: 'Knights, lions and four angels under a banner', list: {
+      meadow: 18, borderfort: 1, quarry: 1, forge: 2,
+      dawnwarden: 4, pridecub: 4, oathknight: 4, stormkite: 4, whitehand: 4, mesamare: 2,
+      disarm: 4, unmake: 4, lifethread: 1, banner: 4, palecharm: 1, orchid: 1, sunloop: 1 } },
+    nightride: { name: 'Night Ride', cols: 'B', blurb: 'Black knights, vampires and a dark horse', list: {
+      fen: 22, quarry: 1,
+      graveknight: 4, blackhand: 4, mindwraith: 4, cryptbaron: 4, fenstallion: 2,
+      wickedvigor: 4, bargain: 4, dread: 4, drinkdeep: 3, counsel: 1, blackcharm: 1, orchid: 1, sunloop: 1 } },
     dragons: { name: 'Court of Dragons', cols: 'WUBRG', blurb: 'All five colors, all the legends', list: {
       brasscity: 4, greenlagoon: 4, grassyvale: 4, saltmeadow: 2, redmesa: 2, rotwood: 2, burntgrove: 1, drownedfen: 1, grove: 2, meadow: 1, shoal: 1, highcourt: 1, meltingtrail: 1,
       oldking: 1, runedragon: 1, courtdragon: 1, plainsdragon: 1, fangdragon: 1, blacksword: 1, umberronin: 1, captivequeen: 1, quietabbot: 1, kindhippo: 1, dreamkeeper: 1, swampregent: 1,

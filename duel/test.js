@@ -208,6 +208,7 @@ for (const [d, m] of [['grove', 'G'], ['drownedfen', 'UB'], ['smokingisle', 'UR'
 { const s = table(), x = put(s, 'sickness', 0), a = put(s, 'pridecub', 1); s.pl[0].pool.B = 1; use(s, x); eq([alive(s, a), s.pl[0].life, s.pl[1].life], [false, 19, 19]); to(s, 'end'); eq(alive(s, x), false); }
 { const s = table(), a = put(s, 'emberwyrm', 1), b = put(s, 'dawnwarden', 1); cast2(s, 'twourns', 0, { tgts: [B(a), B(b)] }); both(s); eq([s.pl[1].ex.length, s.pl[0].life], [2, 15]); put(s, 'pridecub', 1); give(s, 'twourns', 0); rich(s, 0); eq(E.options(s, 0).some(o => o.a === 'cast'), false, 'needs two'); }
 { const s = table(), a = put(s, 'graveknight', 1), b = put(s, 'pridecub', 0); put(s, 'blackmoon', 0); eq([E.pow(s, a), E.pow(s, b)], [3, 2]); }
+{ const s = table(), a = put(s, 'graveknight', 0), b = put(s, 'pridecub', 0); cast(s, 'wickedvigor', 0, B(a)); eq([E.pow(s, a), E.tou(s, a), E.pow(s, b), E.tou(s, b)], [4, 3, 2, 1], 'only the creature it is on'); }
 
 /* red */
 { const s = table(); cast(s, 'leapingfire', 0, PL(1)); eq(s.pl[1].life, 17); eq(s.pend.type, 'act', 'no red mana to answer with'); put(s, 'crag', 1); put(s, 'crag', 1); cast(s, 'leapingfire', 0, PL(1)); eq([s.pend.type, s.pend.p], ['pay', 1]); pay(s, true); E.act(s, 1, { a: 'aim', tgt: PL(0) }); both(s); eq([s.pl[0].life, s.pl[1].life], [17, 14]); }
