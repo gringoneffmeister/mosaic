@@ -12,7 +12,7 @@
   function act(g, p, mv) {
     const old = look(g), top = g.stack[g.stack.length - 1]; let ev;
     E.watch = [];
-    try { E.act(g, p, mv); ev = E.watch; } finally { E.watch = null; }
+    try { E.act(g, p, mv); ev = E.watch; } finally { T.last = E.watch || []; E.watch = null; } // last: everything that happened, for the sounds
     return tell(g, ev, old, p === ME ? mv : null, top);
   }
   function tell(g, ev, old, mv, top) {

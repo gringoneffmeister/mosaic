@@ -1,9 +1,10 @@
 // Midnight Orchid: movement and sound. Compares the table before and after each redraw and animates the difference.
 (function () {
   'use strict';
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), S = self.Sfx || new Proxy({}, { get: () => () => {} });
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), S = self.Sfx || new Proxy({}, { get: () => () => {} }), A = self.DuelAudio, E = self.Duel;
   const layer = document.querySelector('#fx'), NS = 'http://www.w3.org/2000/svg';
-  let was = null;
+  let was = null, news = []; // news: what the engine saw happen that hasn't been heard yet
+  const heard = ev => { news.push(...ev); }, hear = () => { if (news.length) A.events(news, E.C); news = []; };
   const on = () => !calm.matches;
   const box = e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: e.offsetWidth || r.width, h: e.offsetHeight || r.height }; };
   const el = k => document.querySelector(`#app [data-k="${k}"]`);
@@ -27,20 +28,20 @@
     return was;
   }
   function facts(g) {
-    return { turn: g.turn, step: g.step, atk: g.atk.slice(), life: g.pl.map(P => P.life), hand: g.pl.map(P => P.hand.slice()), stack: g.stack.map(x => x.i), pre: before(g), pool: Object.values(g.pl[0].pool).reduce((a, n) => a + n, 0),
+    return { blk: Object.keys(g.blk).length, turn: g.turn, step: g.step, atk: g.atk.slice(), life: g.pl.map(P => P.life), hand: g.pl.map(P => P.hand.slice()), stack: g.stack.map(x => x.i), pre: before(g), pool: Object.values(g.pl[0].pool).reduce((a, n) => a + n, 0),
       bf: Object.fromEntries(g.bf.map(m => [m.id, { dmg: m.dmg, ctl: m.ctl, land: m.d.t === 'land' }])) };
   }
-  const forget = () => { was = null; layer.innerHTML = ''; };
+  const forget = () => { was = null; news = []; layer.innerHTML = ''; };
 
   /* called right after the new table is in the page */
   function play(g, cardHtml, hold) {
-    const old = was, now = facts(g); was = now;
+    const old = was, now = facts(g); was = now; hear();
     if (!old || !old.bf) { // a fresh table: deal the hand
       if (on()) document.querySelectorAll('#app .hc').forEach((e, i) => e.animate([{ translate: '60px 170px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 330, delay: i * 55, fill: 'backwards', easing: 'cubic-bezier(.2,.9,.3,1.1)' }));
       return;
     }
     const at = old.at || {};
-    let sound = null;
+    let sound = null, fresh = null;
     document.querySelectorAll('#app [data-k]').forEach(e => {
       const k = e.dataset.k, n = box(e), id = +k.slice(1);
       let from = at[k] && at[k].b, ms = 260;
@@ -61,26 +62,27 @@
         if (pile && on()) { const n = box(pile); put(at[k].e, b, 280, [{ translate: '0 0', scale: 1, opacity: 1 }, { translate: `${n.x - b.x}px ${n.y - b.y}px`, scale: 0.25, opacity: 0.5 }]); }
         continue;
       }
-      if (dead) sound = 'die';
       if (on() && !(old.stack.length && !dead && !old.hand[0].includes(id))) put(at[k].e, b, dead ? 480 : 260, dead ? [{ scale: 1, opacity: 1, filter: 'brightness(1)' }, { scale: 1.08, opacity: 1, filter: 'brightness(2.2) sepia(1) hue-rotate(-40deg)', offset: 0.3 }, { scale: 0.6, opacity: 0, filter: 'brightness(.4)' }] : [{ opacity: 1 }, { opacity: 0, translate: '0 -24px' }]);
     }
     for (const id in now.bf) {
       const m = now.bf[id], o = old.bf[id], e = el('c' + id);
-      if (!o && sound !== 'die') sound = m.land ? 'land' : 'arrive';
-      if (o && m.dmg > o.dmg && e) { pop(box(e), '−' + (m.dmg - o.dmg), 'bad'); if (on()) e.animate([{ filter: 'brightness(2)' }, { filter: 'brightness(1)' }], 300); if (sound !== 'die') sound = 'hit'; }
+      if (!o) { if (m.land) sound = sound === 'arrive' ? sound : 'land'; else sound = 'arrive'; if (!m.land || !fresh) fresh = g.bf.find(x => x.id === +id); }
+      if (o && m.dmg > o.dmg && e) { pop(box(e), '−' + (m.dmg - o.dmg), 'bad'); if (on()) e.animate([{ filter: 'brightness(2)' }, { filter: 'brightness(1)' }], 300); }
     }
     for (const p of [0, 1]) {
       const d = now.life[p] - old.life[p], f = d && face(p);
       if (!d || !f) continue;
       const b = box(f); pop({ x: b.x + 118, y: b.y - 8 }, (d > 0 ? '+' : '−') + Math.abs(d), d > 0 ? 'good' : 'bad');
       if (d < 0 && on()) { f.animate([{ translate: '0 0' }, { translate: '-6px 2px' }, { translate: '5px -2px' }, { translate: '-3px 0' }, { translate: '0 0' }], 320); if (d <= -4) document.querySelector('.table').animate([{ translate: '0 0' }, { translate: '0 6px' }, { translate: '0 -4px' }, { translate: '0 0' }], 260); }
-      if (d < 0) { S.thud(0.02); if (p === 0) S.buzz(30); } else S.chime(5, 0.05, 0.7);
+      if (d > 0) A.sfx('heal', 0, 0.1); else if (p === 0) { S.buzz(30); if (now.life[0] > 0 && now.life[0] <= 5 && old.life[0] > 5) A.sfx('heart'); }
     }
     const top = g.stack[g.stack.length - 1];
     if (top && !old.stack.includes(top.i)) { sound = 'cast'; if (top.ctl === 1 && top.sp && on()) reveal(cardHtml(top.d), hold || 830); }
-    if (now.atk.length && !old.atk.length) sound = 'attack';
+    if (now.atk.length && !old.atk.length) sound = 'attack'; else if (now.atk.length && now.blk > old.blk) sound = 'block';
+    if (now.turn !== old.turn && g.active === 0) A.sfx('turn', 0, 0.05);
     if (!sound && now.pool > old.pool) sound = 'mana';
-    if (sound) ({ draw: () => S.clack(0.05, 0.8, 0.5), land: () => S.clack(0.1, 0.7), arrive: () => S.tock(0.12, 0.8), die: () => S.capture(), hit: () => S.thud(), cast: () => S.whoosh(), attack: () => S.check(), mana: () => S.chime(3, 0, 0.4) })[sound]();
+    const ink = () => { const P = g.pl[0].pool; return Object.keys(P).sort((a, b) => P[b] - P[a])[0]; };
+    if (sound) ({ draw: () => A.sfx('draw'), land: () => A.land(fresh.d), arrive: () => A.arrive(fresh.d, E.isCr(fresh) ? E.pow(g, fresh) : 0), cast: () => A.cast(top.d), attack: () => A.sfx('horn'), block: () => A.sfx('shield'), mana: () => A.sfx('mana', ink()) })[sound]();
     aimLines(g);
   }
   function reveal(html, ms) { // the computer's spell, big enough to read
@@ -120,8 +122,8 @@
       e.style.zIndex = 8;
       if (on()) e.animate([{ translate: '0 0' }, { translate: `0 ${foe ? -14 : 14}px`, offset: 0.35 }, { translate: `${(B.x - A.x) * k}px ${(B.y - A.y) * k}px`, offset: 0.7 }, { translate: '0 0' }], { duration: 400, easing: 'ease-in' });
     }
-    if (n) S.whoosh();
+    if (n) A.sfx('swing');
     return n && on() ? 270 : 0;
   }
-  self.DuelFx = { snap, play, forget, due, strike, arrow, unarrow, spot, box, pop, layer, on, S };
+  self.DuelFx = { snap, play, forget, due, strike, arrow, unarrow, spot, box, pop, layer, on, S, heard, hear };
 })();

@@ -203,7 +203,7 @@
   add('sickness', 'The Sickness', 'enchant', '2BB', 'B: 1 damage to every creature and both players.\nEnd of turn: lose this if no creature is in play.', { ab: [{ name: '1 damage to everyone', cost: 'B', fx: (E, s, it) => { for (const m of s.bf.filter(E.isCr)) E.hurt(s, it, { k: 'bf', i: m.i }, 1); for (const p of [0, 1]) E.hurt(s, it, { k: 'pl', p }, 1); } }], end: (E, s, m) => { if (!s.bf.some(E.isCr)) E.leave(s, m, 'gy'); } });
   add('twourns', 'Two Urns', 'sorcery', '1BB', "Remove two creatures that aren't artifacts from the game. 5 damage to you.", { tgt: 'plaincr', bad: true, multi: [2, 2], fx: (E, s, it) => { for (const t of it.tgts) { const m = E.perm(s, t.i); if (m) E.leave(s, m, 'ex'); } E.hurt(s, it, { k: 'pl', p: it.ctl }, 5); } });
   add('blackmoon', 'Black Moon', 'enchant', '1B', 'Black creatures get +1/+1, whoever controls them.', { stat: (E, s, x, m) => (E.isCr(m) && E.colOf(m).includes('B') ? [1, 1] : [0, 0]) });
-  add('wickedvigor', 'Wicked Vigor', 'aura', 'B', 'The creature this is on gets +2/+1.', { tgt: 'creature', pic: 'masterbelow', stat: (E, s, x, m) => (x.on === m.i ? [2, 1] : [0, 0]) });
+  add('wickedvigor', 'Wicked Vigor', 'aura', 'B', 'The creature this is on gets +2/+1.', { tgt: 'creature', stat: (E, s, x, m) => (x.on === m.i ? [2, 1] : [0, 0]) });
 
   /* ---------- more red ---------- */
   cr('groveape', 'Grove Ape', 'R', 1, 1, 'Ape', 'Gets +1/+2 while you control a Grove-type land.', { dyn: (E, s, m) => (E.landsOf(s, m.ctl, 'G') ? [2, 3] : [1, 1]) });

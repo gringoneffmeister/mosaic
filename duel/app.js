@@ -1,13 +1,18 @@
 // Midnight Orchid: screens and taps. You are player 0, the computer is player 1.
 (function () {
   'use strict';
-  const E = Duel, { C, DECKS } = E, ME = 0, FOE = 1, F = DuelFx, S = F.S, T = DuelTale;
+  const E = Duel, { C, DECKS } = E, ME = 0, FOE = 1, F = DuelFx, S = F.S, T = DuelTale, A = DuelAudio;
   const $ = q => document.querySelector(q), app = $('#app'), veil = $('#veil');
   const read = k => { try { return JSON.parse(localStorage.getItem('mosaic:duel:' + k)); } catch { return null; } };
   const write = (k, v) => { try { v === null ? localStorage.removeItem('mosaic:duel:' + k) : localStorage.setItem('mosaic:duel:' + k, JSON.stringify(v)); } catch { /* private browsing */ } };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let g = null, opt = Object.assign({ deck: 'tide', level: 'medium', rules: 'classic', tell: true }, read('opt')), rec = Object.assign({ won: 0, lost: 0 }, read('rec'));
   let ui = {}, run = 0, busy = false;
+  if (opt.music === undefined) opt.music = !S.muted; // someone who had already muted the game doesn't want a band
+  function tune() { // the right music for what is on the screen
+    A.music(!opt.music || (g && g.over !== null) ? null : g ? look(ME).cols[0] : 'home');
+    if (g) { const low = Math.min(...g.pl.map(P => P.life)); A.heat(low <= 6 ? 2 : low <= 12 || g.atk.length || g.bf.filter(E.isCr).length >= 5 ? 1 : 0); }
+  }
   const fresh = () => ({ aim: null, atk: null, blk: null, sel: null, through: 0, done: 0, burnOk: false, note: '', undo: [], fast: false, keep: null, pre: null });
 
   /* ---------- your own card names, kept on this device only ---------- */
@@ -44,7 +49,7 @@
   const MY = DuelBuild.ui({ app, read, write, sheet, close, toast, pip, landPip, cost, key, pic, zoom: d => face(d), own, S, art: id => `<img src="art/${id}.jpg" alt="">`, home: keep => { const y = scrollY; home(); if (keep) scrollTo(0, y); }, start: () => start(), choose: id => { opt.mine = id; write('opt', opt); }, gone: id => { if (opt.mine === id) { opt.mine = null; write('opt', opt); } } });
   function home() {
     MY.leave();
-    run++; busy = false; g = null; F.forget(); close();
+    run++; busy = false; g = null; F.forget(); close(); tune();
     const my = picked();
     let saved = read('game'); if (saved && saved.v !== 2) { write('game', null); saved = null; } // from before the big card set
     app.innerHTML = `<div class="home"><a href="../">‹ All games</a>
@@ -56,13 +61,14 @@
       <h2>Computer</h2><div class="seg">${['easy', 'medium', 'hard'].map(l => `<button class="${opt.level === l ? 'on' : ''}" data-a="level" data-v="${l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div>
       <h2>Explain moves</h2><div class="seg">${[[1, 'On'], ['', 'Off']].map(([k, t]) => `<button class="${!!opt.tell === !!k ? 'on' : ''}" data-a="explain" data-v="${k}" aria-pressed="${!!opt.tell === !!k}">${t}</button>`).join('')}</div>
       <p class="era">${opt.tell ? 'The game stops and shows you what hit you, and why. The computer plays slower.' : 'The computer plays at full speed.'}</p>
+      <h2>Sound</h2><div class="seg">${[['music', 'Music', opt.music], ['effects', 'Effects', !S.muted]].map(([a, t, on]) => `<button class="${on ? 'on' : ''}" data-a="${a}" aria-pressed="${on}">${t}: ${on ? 'on' : 'off'}</button>`).join('')}</div>
       <h2>Rules</h2><div class="seg">${[['classic', 'Classic'], ['modern', 'Modern']].map(([k, t]) => `<button class="${opt.rules === k ? 'on' : ''}" data-a="era" data-v="${k}" aria-pressed="${opt.rules === k}">${t}</button>`).join('')}</div>
       <p class="era">${opt.rules === 'modern' ? "Today's rules: no mana burn, redraw any hand, tapped blockers hit back." : 'The 1990s way: mana burn, tapped blockers deal no damage, one of each legend.'}</p>
       <div class="stackb play">${saved ? '<button class="btn go" data-a="resume">Continue your duel</button>' : ''}<button class="btn ${saved ? '' : 'go'}" data-a="start">New duel</button></div><div class="stackb"><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="names">Card names</button></div>
       ${rec.won + rec.lost ? `<p style="margin-top:16px;text-align:center">Won ${rec.won} · Lost ${rec.lost}</p>` : ''}</div>`;
   }
   function start() {
-    run++; busy = false; cut = null;
+    run++; busy = false; cut = null; close(); // the last result may still be up
     const seed = crypto.getRandomValues(new Uint32Array(1))[0], my = picked(), others = Object.keys(DECKS).filter(k => my || k !== opt.deck), foe = others[(seed >>> 1) % others.length];
     g = E.newGame({ seed, decks: [my || opt.deck, foe], first: seed & 1, modern: opt.rules === 'modern' });
     g.level = opt.level; g.v = 2; g.decks = [my ? 'mine' : opt.deck, foe]; if (my) g.my = { cols: my.cols, face: my.face }; F.forget(); ui = fresh();
@@ -111,7 +117,7 @@
     while (ui.told && ui.told.length) { await stopAndShow(ui.told.shift()); if (me !== run) return; }
     draw();
   }
-  function did(p, mv) { const t = T.act(g, p, mv); if (t && opt.tell) (ui.told = ui.told || []).push(t); }
+  function did(p, mv) { const t = T.act(g, p, mv); F.heard(T.last); if (t && opt.tell) (ui.told = ui.told || []).push(t); }
   let heard = null;
   function stopAndShow(t) { // what just hit you, and why. Nothing moves until you have seen it.
     const fit = innerHeight < 640 ? 4 : 5, more = Math.max(0, t.rows.length - fit), rows = t.rows.slice(0, fit), art = (d, pt) => `<img src="art/${d === 'you' ? look(ME).face : C[d].pic || d}.jpg" alt="">${pt ? `<u>${pt.join('/')}</u>` : ''}`;
@@ -120,7 +126,7 @@
     const src = one && (one.src ? (one.pt ? `<div class="tc">${art(one.src, one.pt)}<b>${name(one.src)}</b></div>` : `<div class="tc card">${big(C[one.src])}</div>`) : '');
     sheet(one ? `<p class="now">${t.kind}</p><h3>${one.t}.</h3><div class="tpair">${src}${src ? '<span>➜</span>' : ''}<div class="tc hit ${/^[x-]/.test(one.mark) && one.vic !== 'you' && one.mark === 'x' ? 'gone' : ''}">${art(one.vic)}${mark(one)}<b>${name(one.vic)}</b></div></div>${left}<button class="btn go" data-a="got">Got it</button>`
       : `<h3>${t.kind}</h3><div class="tl">${rows.map(r => `<div class="${r.good ? 'good' : ''}">${r.src ? `<span class="ti">${art(r.src, r.pt)}</span>` : ''}${r.vic ? `${r.src ? '<s>➜</s>' : ''}<span class="ti hit ${r.mark === 'x' ? 'gone' : ''}">${art(r.vic)}${mark(r)}</span>` : ''}<p>${r.t}.</p></div>`).join('')}</div>${more ? `<p class="now">And ${more} more.</p>` : ''}${left}<button class="btn go" data-a="got">Got it</button>`);
-    veil.classList.add('told'); F.layer.querySelectorAll('.reveal').forEach(e => e.remove());
+    F.hear(); veil.classList.add('told'); F.layer.querySelectorAll('.reveal').forEach(e => e.remove());
     return new Promise(r => { heard = () => { heard = null; veil.classList.remove('told'); close(); r(); }; });
   }
   function auto() { // answers that never need a question
@@ -281,7 +287,7 @@
     app.innerHTML = `<div class="table ${fight ? 'fight' : ''} ${g.active === ME ? 'my' : 'its'}" style="--a:var(--${look(FOE).cols[0]});--b:var(--${look(ME).cols[0]})">${who(FOE)}${row(FOE)}${fight ? row(ME) + middle(say) : middle(say) + row(ME)}${who(ME)}
       <div class="btns">${btns}</div><div class="hand">${hand.map(id => hcard(E.def(g, id), `data-a="hand" data-i="${id}" data-k="c${id}"`, can.has(id) ? 'can' : '')).join('')}</div></div>`;
     fit();
-    F.play(g, big, opt.tell && !ui.fast ? 1500 : 0);
+    F.play(g, big, opt.tell && !ui.fast ? 1500 : 0); tune();
   }
   function fit() { // everything gets a place, however many cards there are
     app.querySelectorAll('.strip').forEach(e => { for (const w of [40, 34, 29, 24, 20]) { e.style.setProperty('--tw', w + 'px'); if (e.offsetHeight <= 74) break; } });
@@ -377,7 +383,7 @@
   }
   function finish() {
     if (!g.counted) { g.counted = true; if (g.over === ME) rec.won++; else rec.lost++; write('rec', rec); }
-    if (!ui.rang) { ui.rang = true; g.over === ME ? S.fanfare() : g.over === FOE ? S.sad() : S.draw(); }
+    if (!ui.rang) { ui.rang = true; tune(); A.sfx(g.over === ME ? 'win' : g.over === FOE ? 'lose' : 'even', 0, 0.35); }
     const why = P => (P.life <= 0 ? 'ran out of life' : 'ran out of cards');
     const [h, t, art] = g.over === ME ? ['You win!', `The computer ${why(g.pl[FOE])} on turn ${g.turn}.`, 'dayofruin'] : g.over === 'draw' ? ['A draw', 'You went down together.', 'scales'] : ['The computer wins', `You ${g.gaveUp ? 'conceded' : why(g.pl[ME])} on turn ${g.turn}.`, 'bones'];
     sheet(`<img class="hero" src="art/${art}.jpg" alt=""><h3>${h}</h3><p class="now">${t}</p><button class="btn go" data-a="start">Play again</button><button class="btn" data-a="close">Look at the table</button><button class="btn" data-a="home">Change deck or level</button>`);
@@ -431,18 +437,19 @@
     f();
   }
 
+  const again = () => { if (g) return DO.menu(); const y = scrollY; home(); scrollTo(0, y); }; // the same switches are on the first screen and in the menu
   const DO = {
     deck: v => { opt.deck = v.v; opt.mine = null; write('opt', opt); home(); }, level: v => { opt.level = v.v; write('opt', opt); home(); }, era: v => { const y = scrollY; opt.rules = v.v; write('opt', opt); home(); scrollTo(0, y); },
     explain: v => { const y = scrollY; opt.tell = !!v.v; write('opt', opt); home(); scrollTo(0, y); }, tell: () => { opt.tell = !opt.tell; write('opt', opt); DO.menu(); }, got: () => { if (heard) heard(); },
     start, resume, home, close: () => { ui.pre = null; close(); if (g) draw(); }, rules: () => sheet(RULES(g ? !!g.modern : opt.rules === 'modern')),
-    menu: () => sheet(`<h3>Menu</h3><button class="btn" data-a="mute">Sound: ${S.muted ? 'off' : 'on'}</button><button class="btn" data-a="tell">Explain moves: ${opt.tell ? 'on' : 'off'}</button><button class="btn" data-a="log">What happened</button><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="home">Leave the table (saved)</button>${g.over === null ? '<button class="btn" data-a="concede">Concede</button>' : ''}<button class="btn go" data-a="close">Back to the duel</button>`),
+    menu: () => sheet(`<h3>Menu</h3><button class="btn" data-a="music">Music: ${opt.music ? 'on' : 'off'}</button><button class="btn" data-a="effects">Sound effects: ${S.muted ? 'off' : 'on'}</button><button class="btn" data-a="tell">Explain moves: ${opt.tell ? 'on' : 'off'}</button><button class="btn" data-a="log">What happened</button><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="home">Leave the table (saved)</button>${g.over === null ? '<button class="btn" data-a="concede">Concede</button>' : ''}<button class="btn go" data-a="close">Back to the duel</button>`),
     concede: () => sheet('<h3>Concede this duel?</h3><p class="now">It counts as a loss.</p><button class="btn" data-a="concede2">Yes, concede</button><button class="btn go" data-a="close">Keep playing</button>'),
     concede2: () => { run++; busy = false; g.over = FOE; g.gaveUp = true; save(); draw(); finish(); },
     log: () => { let t = 0; sheet(`<h3>What happened</h3><div class="logl">${g.log.slice(-90).map(l => (l.turn !== t ? ((t = l.turn), `<b>Turn ${t}</b>`) : '') + `<div>${line(l)}</div>`).join('')}</div><button class="btn go" data-a="close">Close</button>`); veil.firstChild.scrollTop = 1e6; },
     grave: v => graveyard(+v.p), read: v => sheet(face(E.def(g, +v.i)) + '<button class="btn" data-a="close">Close</button>'),
     fast: () => { ui.fast = true; const b = app.querySelector('[data-a=fast]'); if (b) { b.disabled = true; b.textContent = 'Speeding up…'; } },
     undo: () => { const j = ui.undo.pop(); if (!j || busy) return; const left = ui.undo; g = E.unpack(j); ui = Object.assign(fresh(), { undo: left, through: ui.through, done: ui.done, note: 'Taken back.' }); close(); loop(); },
-    mute: () => { S.toggle(); DO.menu(); },
+    music: () => { opt.music = !opt.music; write('opt', opt); tune(); again(); }, effects: () => { S.toggle(); if (!S.muted) A.sfx('turn'); again(); },
     shelf: () => { const q = g.pend, back = picks.slice(), rest = q.opts.filter(o => !back.includes(o)).slice(0, q.n - back.length); picks = []; ui.keep = rest; send({ a: 'choose', ids: back.concat(rest) }); },
     result: finish, choose: () => ask(),
     hand: v => { if (ui.aim) return toast('Pick a target, or cancel'); sx = 99; handCard(+v.i); },
